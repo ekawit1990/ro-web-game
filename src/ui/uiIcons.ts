@@ -7,6 +7,8 @@ const svg = (body: string) =>
   `<svg class="uic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const UI_ICONS = {
+  /** มุมกล้อง: a camera over a horizon line */
+  camera: svg(`<path d="M3 20h18"/><path d="M5 8.5h3l1.5-2h5l1.5 2h3v8H5z" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="12.3" r="2.6"/>`),
   /** คู่มืออาชีพ: two beamed notes */
   classes: svg(`<path d="M9 18V6l11-2.5v12"/><path d="M9 9.5l11-2.5"/><ellipse cx="6.3" cy="18" rx="2.9" ry="2.3" fill="currentColor" fill-opacity=".35"/><ellipse cx="17.3" cy="15.5" rx="2.9" ry="2.3" fill="currentColor" fill-opacity=".35"/>`),
   /** คู่มือ: an open book */
