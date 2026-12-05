@@ -2,9 +2,11 @@
 // skin weights and baked clips named like the Quaternius ones (Idle, Walk, Punch, HitReact, Death), so the game's
 // MonsterAnim plays them instead of moving the whole statue (PropAnim): legs step, arms swing, weapons strike.
 //
-// Two body plans:
+// Three body plans:
 //   biped: Root > Hips > Chest > Head, Chest > UpperArm > ForeArm (L/R), Hips > Thigh > Shin (L/R)
 //   quad:  Root > Hips > Chest > Head, Chest > front legs, Hips > back legs (each Upper > Lower), Hips > Tail
+//   bug:   Root > Body > Head, Body > Tail0 > Tail1 ..., Body > Leg<j><R|L> > Low<j><R|L> for every leg (spiders,
+//          scorpions with claws and a curled sting, the mantis with its raptorial arms), see measureBug
 // Where the joints are is measured from the mesh (cross-sections of the body at each height: where the legs part,
 // where the arms leave the torso), and can be overridden per model in RIGS below, in units of the model's height
 // (u = across, 0 = middle, the model's right is -u; v = up from the feet; w = front/back, + is the front).
@@ -93,6 +95,14 @@ export const RIGS = {
   MB_kraken: { type: 'biped', attack: 'none', crotch: 0.17, shoulder: 0.44, torso: 0.13, handLow: 0.02, armTop: 0.47, neck: 0.5, tail: -0.05, tailTop: 0.3 }, // shark man
   MB_marsh_queen: { type: 'biped', attack: 'none', crotch: 0.15, shoulder: 0.46, torso: 0.13, handLow: 0.04, armTop: 0.48, neck: 0.5, tail: -0.05, tailTop: 0.32 }, // shark man
   MB_metal_lord: { type: 'biped', attack: 'none', crotch: 0.1, shoulder: 0.33, torso: 0.13, handLow: 0.02, armTop: 0.31, neck: 0.31 }, // tiki mask with claws
+  // bugs: legs found around the body outline (see measureBug); claws = how many of the front legs are claws / arms
+  ML011: { type: 'bug', kind: 'spider', legs: 4, legTop: 0.7, head: 0.2, tail: [[0.5, 0.0]], body: [[0.34, 0.06], [0.28, 0.1], [0.05, 0.11], [0.0, 0.17], [-0.1, 0.23], [-0.35, 0.24], [-0.5, 0.15]] }, // amethyst spider
+  ML021: { type: 'bug', kind: 'spider', legs: 3, bend: 0, lift: 0.24, under: [0.45, 0.1], legTop: 0.6, head: 0.38, tail: [], body: [[0.55, 0.03], [0.45, 0.12], [0.3, 0.2], [0.1, 0.25], [-0.1, 0.24], [-0.2, 0.2], [-0.3, 0.15], [-0.45, 0.08], [-0.55, 0.02]] }, // red-shelled spider
+  ML046: { type: 'bug', kind: 'spider', legs: 3, legTop: 1.1, head: 0.3, tail: [[0.65, -0.12]], body: [[0.5, 0.03], [0.35, 0.07], [0.1, 0.1], [-0.1, 0.07], [-0.55, 0.03]] }, // blade spider
+  ML022: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.27, legTop: 0.42, head: 0.3, body: [[0.52, 0.05], [0.42, 0.14], [0.3, 0.15], [0.0, 0.17], [-0.25, 0.14], [-0.8, 0.1]], tail: [[0.25, -0.25], [0.3, -0.52], [0.55, -0.7], [0.92, -0.55]], tailTip: [0.87, -0.2], isTail: (u, v, w) => w < -0.25 || v > 0.45 }, // purple scorpion
+  ML070: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.26, legTop: 0.45, head: 0.3, body: [[0.45, 0.05], [0.38, 0.15], [0.25, 0.18], [0.0, 0.19], [-0.3, 0.18], [-0.45, 0.14], [-0.85, 0.12]], tail: [[0.3, -0.35], [0.33, -0.6], [0.62, -0.74], [0.95, -0.55]], tailTip: [0.72, -0.3], isTail: (u, v, w) => w < -0.32 || v > 0.45 }, // fire scorpion
+  ML071: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.27, legTop: 0.5, head: 0.35, body: [[0.5, 0.05], [0.42, 0.14], [0.3, 0.17], [0.0, 0.18], [-0.3, 0.16], [-0.95, 0.1]], tail: [[0.35, -0.33], [0.4, -0.66], [0.67, -0.88], [0.9, -0.6]], tailTip: [0.83, -0.2], isTail: (u, v, w) => w < -0.31 || v > 0.55 }, // dark scorpion
+  ML013: { type: 'bug', kind: 'mantis', legs: 3, claws: 1, clawW: 0.1, legTop: 0.8, headV: 0.8, tail: [[0.5, -0.05], [0.3, -0.28]], body: [[0.32, 0.0], [0.28, 0.06], [0.15, 0.1], [0.0, 0.1], [-0.1, 0.12], [-0.45, 0.1]], isTail: (u, v, w) => w < -0.05 }, // emerald mantis
   ML005: { type: 'quad', belly: 0.16, front: 0.38, back: -0.2, legU: 0.18, neck: 0.28, tail: -0.48 }, // calico cat
   ML015: { type: 'quad', belly: 0.33, front: 0.45, back: -0.3, legU: 0.2, neck: 0.42, tail: -0.45 }, // wolf
   ML026: { type: 'quad', belly: 0.35, front: 0.38, back: -0.32, legU: 0.18, neck: 0.42, tail: -0.5 }, // grey wolf
@@ -492,9 +502,374 @@ function quadClips() {
   return clips;
 }
 
+// ------------------------------------------------------------------ bugs: spiders, scorpions, a mantis
+// Legs radiate from the body: a vertex outside the body's outline (seen from above) and below legTop is leg. Each
+// side's leg vertices are split into `legs` legs by their angle around the hub (where the legs leave the body), so a
+// leg that bends forward or back still stays whole. Each leg gets an upper bone at its root and a lower one at its
+// highest point (a spider's knee); the body gets a Head in front and a chain of Tail bones behind (a spider's abdomen,
+// a scorpion's curled sting).
+
+/** Half width of the body at depth w: o.body = [[w, half u], ...] front to back, else measured from thick columns. */
+function bodyOutline(N, o) {
+  if (o.body) return o.body;
+  // a column (u, w) of the body is tall; a leg seen from above is thin. From the middle outward, the body ends at
+  // the first thin column.
+  const bins = new Map();
+  for (let i = 0; i < N.length; i += 3) {
+    const u = N[i], v = N[i + 1], w = N[i + 2];
+    const k = `${Math.round(w / 0.025)},${Math.round(Math.abs(u) / 0.015)}`;
+    const b = bins.get(k) ?? [9, -9];
+    b[0] = Math.min(b[0], v); b[1] = Math.max(b[1], v);
+    bins.set(k, b);
+  }
+  let w0 = 9, w1 = -9;
+  for (let i = 2; i < N.length; i += 3) { w0 = Math.min(w0, N[i]); w1 = Math.max(w1, N[i]); }
+  const out = [];
+  for (let wi = Math.round(w1 / 0.025); wi >= Math.round(w0 / 0.025); wi--) {
+    let ui = 0;
+    while (true) {
+      const b = bins.get(`${wi},${ui}`);
+      if (!b || b[1] - b[0] < (o.thick ?? 0.12)) break;
+      ui++;
+    }
+    out.push([wi * 0.025, ui * 0.015]);
+  }
+  return out;
+}
+
+function halfAt(prof, w) {
+  if (w >= prof[0][0]) return prof[0][1];
+  for (let i = 1; i < prof.length; i++) if (w >= prof[i][0]) {
+    const [wa, ua] = prof[i - 1], [wb, ub] = prof[i];
+    return ub + ((w - wb) / (wa - wb)) * (ua - ub);
+  }
+  return prof[prof.length - 1][1];
+}
+
+function measureBug(N, I, o) {
+  const prof = bodyOutline(N, o);
+  const legTop = o.legTop ?? 0.6;
+  // (under: [v, half u]: below v, under an overhanging shell, the body is only that wide)
+  const edge = (u, v, w) => (v < legTop && !(o.noLeg && o.noLeg(u, v, w)) ? Math.abs(u) - (o.under && v < o.under[0] ? Math.min(o.under[1], halfAt(prof, w)) : halfAt(prof, w)) : -1);
+  const nv = N.length / 3;
+  const pts = [];
+  const isLeg = new Uint8Array(nv);
+  for (let i = 0; i < nv; i++) {
+    const u = N[3 * i], v = N[3 * i + 1], w = N[3 * i + 2];
+    const e = edge(u, v, w);
+    if (e > 0) { pts.push([u, v, w, e, i]); isLeg[i] = 1; }
+  }
+  const near = pts.filter((p) => p[3] < 0.04);
+  const hub = o.hub ?? near.reduce((a, p) => a + p[2], 0) / Math.max(1, near.length);
+  const hipV = o.hipV ?? near.reduce((a, p) => a + p[1], 0) / Math.max(1, near.length);
+  const n = o.legs ?? 4;
+  const ang = (u, w) => Math.atan2(Math.abs(u), w - hub);
+  // the leg vertices fall apart into pieces once the body is taken away: each piece is a leg (or a bit of one)
+  const par = Int32Array.from({ length: nv }, (_, i) => i);
+  const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  // (vertices split along texture seams are one point: join them first)
+  const at = new Map();
+  for (let i = 0; i < nv; i++) {
+    if (!isLeg[i]) continue;
+    const k = `${Math.round(N[3 * i] * 2000)},${Math.round(N[3 * i + 1] * 2000)},${Math.round(N[3 * i + 2] * 2000)}`;
+    if (at.has(k)) par[find(i)] = find(at.get(k)); else at.set(k, i);
+  }
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t], b = I[t + 1], c = I[t + 2];
+    if (isLeg[a] && isLeg[b]) par[find(a)] = find(b);
+    if (isLeg[b] && isLeg[c]) par[find(b)] = find(c);
+    if (isLeg[a] && isLeg[c]) par[find(a)] = find(c);
+  }
+  const avg = (a) => a.reduce((s, p) => [s[0] + p[0] / a.length, s[1] + p[1] / a.length, s[2] + p[2] / a.length], [0, 0, 0]);
+  const legOf = new Int16Array(nv).fill(-1);
+  const legs = { R: [], L: [] };
+  // neighbours over the leg vertices (welded), for growing each leg out from its root along the surface
+  const adj = Array.from({ length: nv }, () => []);
+  for (let t = 0; t < I.length; t += 3) for (const [x, y] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]], [I[t], I[t + 2]]]) {
+    if (!isLeg[x] || !isLeg[y]) continue;
+    const d = Math.hypot(N[3 * x] - N[3 * y], N[3 * x + 1] - N[3 * y + 1], N[3 * x + 2] - N[3 * y + 2]);
+    adj[x].push([y, d]); adj[y].push([x, d]);
+  }
+  for (const [, i] of at) { const r = find(i); if (r !== i) { adj[i].push([r, 0]); adj[r].push([i, 0]); } }
+  for (let i = 0; i < nv; i++) if (isLeg[i] && find(i) !== i) { const r = find(i); adj[i].push([r, 0]); adj[r].push([i, 0]); }
+  const touchesBody = new Uint8Array(nv);
+  for (let t = 0; t < I.length; t += 3) {
+    const tri = [I[t], I[t + 1], I[t + 2]];
+    if (tri.some((x) => !isLeg[x])) for (const x of tri) if (isLeg[x]) touchesBody[x] = 1;
+  }
+  for (const S of ['R', 'L']) {
+    const all = pts.filter((p) => (S === 'R' ? p[0] < 0 : p[0] >= 0));
+    const sideOk = (i) => isLeg[i] && (S === 'R' ? N[3 * i] < 0 : N[3 * i] >= 0);
+    // each side's leg vertices grouped by their angle around the hub (claws, big, cut off first by depth)
+    const clawPts = o.clawW !== undefined ? all.filter((p) => p[2] > o.clawW) : [];
+    const rest = clawPts.length ? all.filter((p) => p[2] <= o.clawW) : all;
+    const off = clawPts.length ? 1 : 0;
+    const nc = n - off;
+    const th = rest.map((p) => ang(p[0], p[2])).sort((x, y) => x - y);
+    let cen = o.legAng ? o.legAng.map((d) => (d * Math.PI) / 180) : Array.from({ length: nc }, (_, i) => th[Math.floor(((i + 0.5) / nc) * th.length)] ?? 0);
+    for (let it = 0; it < 40 && !o.legAng; it++) {
+      const sm = cen.map(() => [0, 0]);
+      for (const t of th) { let j = 0; for (let k = 1; k < cen.length; k++) if (Math.abs(t - cen[k]) < Math.abs(t - cen[j])) j = k; sm[j][0] += t; sm[j][1]++; }
+      cen = sm.map((x, j) => (x[1] ? x[0] / x[1] : cen[j]));
+    }
+    if (process.env.BUGDBG) console.log(S, 'centres', cen.map((c) => Math.round((c * 180) / Math.PI)).join(' '), 'n', rest.length);
+    for (const p of clawPts) legOf[p[4]] = 0;
+    for (const p of rest) { const t = ang(p[0], p[2]); let j = 0; for (let k = 1; k < cen.length; k++) if (Math.abs(t - cen[k]) < Math.abs(t - cen[j])) j = k; legOf[p[4]] = j + off; }
+    // whole pieces first: a piece that is mostly one leg is all that leg (its tip curving toward the next leg's angle
+    // stays on it); a small loose piece (a foot not joined on) goes with the leg nearest to it
+    {
+      const seen = new Uint8Array(nv);
+      const comps = [];
+      for (const p of all) {
+        if (seen[p[4]]) continue;
+        const cp = [p[4]];
+        seen[p[4]] = 1;
+        for (let q = 0; q < cp.length; q++) for (const [y] of adj[cp[q]]) if (sideOk(y) && !seen[y]) { seen[y] = 1; cp.push(y); }
+        comps.push(cp);
+      }
+      const tot = new Map();
+      for (const p of all) tot.set(legOf[p[4]], (tot.get(legOf[p[4]]) ?? 0) + 1);
+      for (const cp of comps) {
+        const h = new Map();
+        for (const v of cp) h.set(legOf[v], (h.get(legOf[v]) ?? 0) + 1);
+        const [best] = [...h.entries()].sort((a2, b2) => b2[1] - a2[1])[0];
+        // (a label with most of its vertices here is a leg of its own, fused to this one: it stays)
+        for (const v of cp) if (legOf[v] !== best && h.get(legOf[v]) < 0.5 * tot.get(legOf[v])) legOf[v] = best;
+      }
+      // (a piece that never touches the body, a foot or a shin modelled on its own, hangs off the piece nearest to it;
+      // pieces are taken nearest the body first, so a chain of them follows its leg out)
+      const avgLeg = all.length / Math.max(1, n);
+      const loose = comps.filter((cp) => cp.length < avgLeg * 0.2 || !cp.some((v) => touchesBody[v]));
+      const minE = (cp) => Math.min(...cp.map((v) => edge(N[3 * v], N[3 * v + 1], N[3 * v + 2])));
+      loose.sort((x, y) => minE(x) - minE(y));
+      const pending = new Set(loose.flat());
+      for (const cp of loose) {
+        for (const v of cp) pending.delete(v);
+        const inC = new Set(cp);
+        const c0 = cp[0];
+        let bd = 9, bl = legOf[c0];
+        for (let q = 0; q < all.length; q += 2) {
+          const y = all[q][4];
+          if (inC.has(y) || pending.has(y)) continue;
+          let d = 9;
+          for (let z = 0; z < cp.length; z += Math.max(1, Math.floor(cp.length / 40))) d = Math.min(d, Math.hypot(N[3 * y] - N[3 * cp[z]], N[3 * y + 1] - N[3 * cp[z] + 1], N[3 * y + 2] - N[3 * cp[z] + 2]));
+          if (d < bd) { bd = d; bl = legOf[y]; }
+        }
+        for (const v of cp) legOf[v] = bl;
+      }
+    }
+    // a leg that curves into its neighbour's angle leaves an island of the wrong label: an island much smaller than
+    // its leg takes the label of the leg it touches most
+    for (let pass = 0; pass < 3; pass++) {
+      const seen = new Uint8Array(nv);
+      const isls = [];
+      for (const p of all) {
+        if (seen[p[4]]) continue;
+        const lab0 = legOf[p[4]];
+        const isl = [p[4]], touch = new Map();
+        seen[p[4]] = 1;
+        for (let q = 0; q < isl.length; q++) for (const [y] of adj[isl[q]]) {
+          if (!sideOk(y)) continue;
+          if (legOf[y] === lab0) { if (!seen[y]) { seen[y] = 1; isl.push(y); } } else touch.set(legOf[y], (touch.get(legOf[y]) ?? 0) + 1);
+        }
+        isls.push({ lab0, isl, touch });
+      }
+      const biggest = new Map();
+      for (const x of isls) if (x.isl.length > (biggest.get(x.lab0)?.isl.length ?? 0)) biggest.set(x.lab0, x);
+      for (const x of isls) if (x.isl.length < 0.25 * biggest.get(x.lab0).isl.length && x.touch.size) {
+        const to = [...x.touch.entries()].sort((a2, b2) => b2[1] - a2[1])[0][0];
+        for (const v of x.isl) legOf[v] = to;
+      }
+    }
+    if (process.env.BUGDBG) { const h = {}; for (const p of all) h[legOf[p[4]]] = (h[legOf[p[4]]] ?? 0) + 1; console.log(S, 'after', JSON.stringify(h)); }
+    const groups = Array.from({ length: cen.length + off }, () => []);
+    for (const p of all) groups[legOf[p[4]]].push(p);
+    const claws = clawPts;
+    groups.forEach((mem, j) => {
+      const byE = [...mem].sort((a, b) => a[3] - b[3]);
+      const hip = avg(byE.slice(0, Math.max(1, Math.floor(byE.length * 0.08))));
+      if (!mem.length) { legs[S].push({ hip: [0, hipV, hub], knee: [0, hipV, hub], tip: [0, hipV, hub], dir: [S === 'R' ? -1 : 1, 0], kt: 0, claw: false }); return; }
+      const far = (p) => Math.hypot(p[0] - hip[0], p[1] - hip[1], p[2] - hip[2]);
+      const byD = [...mem].sort((a, b) => far(a) - far(b));
+      const tip = avg(byD.slice(Math.floor(byD.length * 0.92)));
+      const out = mem.filter((p) => p[3] > 0.06);
+      const byV = [...(out.length ? out : mem)].sort((a, b) => b[1] - a[1]);
+      let knee = avg(byV.slice(0, Math.max(1, Math.floor(byV.length * 0.08))));
+      // a leg that only goes down and out (no raised knee): bend it halfway
+      if (knee[1] < hip[1] + 0.02) knee = [(hip[0] + tip[0]) / 2, (hip[1] + tip[1]) / 2, (hip[2] + tip[2]) / 2];
+      const d = [tip[0] - hip[0], tip[2] - hip[2]];
+      const dl = Math.hypot(d[0], d[1]) || 1;
+      const kt = ((knee[0] - hip[0]) * d[0] + (knee[2] - hip[2]) * d[1]) / dl;
+      for (const p of mem) legOf[p[4]] = j;
+      legs[S].push({ hip, knee, tip, dir: [d[0] / dl, d[1] / dl], kt, claw: claws.length > 0 && j === 0 });
+    });
+  }
+  const bodyFront = prof[0][0];
+  return { prof, legTop, edge, hub, hipV, legs, legOf, ang, head: o.head ?? bodyFront - 0.12, tail: o.tail ?? [[hipV + 0.05, hub - 0.12]] };
+}
+
+const legName = (S, j) => `Leg${j}${S}`;
+const lowName = (S, j) => `Low${j}${S}`;
+
+function bugBones(m, o) {
+  const B = [
+    { name: 'Root', p: [0, 0, 0], parent: -1 },
+    { name: 'Body', p: [0, m.hipV, m.hub], parent: 0 },
+    { name: 'Head', p: o.headV !== undefined ? [0, o.headV, m.hub] : [0, m.hipV, m.head], parent: 1 },
+  ];
+  m.tail.forEach(([v, w], i) => B.push({ name: `Tail${i}`, p: [0, v, w], parent: i ? B.length - 1 : 1 }));
+  for (const S of ['R', 'L']) m.legs[S].forEach((l, j) => {
+    B.push({ name: legName(S, j), p: l.hip, parent: 1 });
+    B.push({ name: lowName(S, j), p: l.knee, parent: B.length - 1 });
+  });
+  return B;
+}
+
+function bugWeights(m, o) {
+  const T = m.tail;
+  return (u, v, w, _, i) => {
+    const e = m.edge(u, v, w);
+    const body = () => {
+      // the tail chain: nearest point on the polyline (v, w) through its bones, from the body's back
+      if (T.length && (o.isTail ? o.isTail(u, v, w) : w < T[0][1] + 0.03)) {
+        const last = T[T.length - 1], prev = T[T.length - 2] ?? [last[0], last[1] + 0.3];
+        const pts = [...T, o.tailTip ?? [2 * last[0] - prev[0], 2 * last[1] - prev[1]]];
+        let best = 9, bi = 0, bt = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [va, wa] = pts[i], [vb, wb] = pts[i + 1];
+          const dv = vb - va, dw = wb - wa, L2 = dv * dv + dw * dw || 1;
+          const t = Math.max(0, Math.min(1, ((v - va) * dv + (w - wa) * dw) / L2));
+          const dd = Math.hypot(v - va - dv * t, w - wa - dw * t);
+          if (dd < best) { best = dd; bi = i; bt = t; }
+        }
+        // blend the root of each segment into the previous bone
+        const k = o.isTail ? 1 : ss(T[0][1] + 0.03, T[0][1] - 0.03, w);
+        const cur = `Tail${Math.min(bi, T.length - 1)}`;
+        if (bi === 0) return { [cur]: k, Body: 1 - k };
+        const blend = ss(0, 0.25, bt);
+        if (bi > T.length - 1) return { [cur]: 1 };
+        return { [cur]: blend, [`Tail${bi - 1}`]: 1 - blend };
+      }
+      if (o.headV !== undefined) { const t = ss(o.headV - 0.03, o.headV + 0.03, v); return t > 0 ? { Head: t, Body: 1 - t } : { Body: 1 }; }
+      if (w > m.head - 0.03) { const t = ss(m.head - 0.03, m.head + 0.03, w); return { Head: t, Body: 1 - t }; }
+      return { Body: 1 };
+    };
+    if (e <= 0) return body();
+    const S = m.legSide?.[i] ?? (u < 0 ? 'R' : 'L');
+    const j = m.legOf[i];
+    if (j < 0) return body();
+    const l = m.legs[S][j];
+    const t = (u - l.hip[0]) * l.dir[0] + (w - l.hip[2]) * l.dir[1];
+    const k = ss(0, 0.035, e);
+    const f = ss(l.kt - 0.03, l.kt + 0.03, t);
+    const rest = body();
+    const wts = { [legName(S, j)]: k * (1 - f), [lowName(S, j)]: k * f };
+    for (const [b, x] of Object.entries(rest)) wts[b] = (wts[b] ?? 0) + x * (1 - k);
+    return wts;
+  };
+}
+
+/** Axis-angle quaternion. */
+const qAx = (ax, a) => { const s = Math.sin(a / 2); return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(a / 2)]; };
+const qMul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+
+function bugClips(m, o) {
+  const clips = { Idle: {}, Walk: {}, Punch: {}, HitReact: {}, Death: {} };
+  const kind = o.kind ?? 'spider';
+  // a leg's pose: `fwd` radians of swing toward the front (about the vertical), `lift` radians raising its tip
+  // (about the horizontal across the leg); the lower leg bends by `bend` about the same horizontal
+  const pose = (S, l, fwd, lift) => {
+    const yaw = qAx([0, 1, 0], fwd * (S === 'L' ? -1 : 1));
+    const k = [-l.dir[1], 0, l.dir[0]];
+    return qMul(yaw, qAx(k, lift));
+  };
+  const bendQ = (l, a) => qAx([-l.dir[1], 0, l.dir[0]], a);
+  const T = 0.62;
+  const steps = 16;
+  const A = o.stride ?? 0.32, LIFT = o.lift ?? 0.32;
+  for (const S of ['R', 'L']) m.legs[S].forEach((l, j) => {
+    const up = legName(S, j), lo = lowName(S, j);
+    if (l.claw) {
+      // claws / raptorial arms: held up, open and close; a little sway in a walk
+      clips.Idle[up] = loop(2.4, steps, (a) => pose(S, l, 0.04 * Math.sin(a), 0.05 + 0.04 * Math.sin(a * 2)));
+      clips.Idle[lo] = loop(2.4, steps, (a) => bendQ(l, 0.1 * Math.sin(a * 2 + (S === 'L' ? 1 : 0))));
+      clips.Walk[up] = loop(T, steps, (a) => pose(S, l, 0.08 * Math.sin(a + (S === 'L' ? Math.PI : 0)), 0.08));
+      clips.Walk[lo] = loop(T, steps, (a) => bendQ(l, -0.08 + 0.06 * Math.sin(a)));
+      // the strike: wind up (raised, pulled back), then lunge forward and down, snap shut
+      const sgn = kind === 'mantis' ? 1 : 1;
+      clips.Punch[up] = [[0, pose(S, l, 0, 0)], [0.22, pose(S, l, -0.25, 0.55 * sgn)], [0.38, pose(S, l, 0.35, -0.25)], [0.55, pose(S, l, 0.25, -0.15)], [0.9, pose(S, l, 0, 0)]];
+      clips.Punch[lo] = [[0, bendQ(l, 0)], [0.22, bendQ(l, -0.5)], [0.38, bendQ(l, 0.35)], [0.55, bendQ(l, 0.2)], [0.9, bendQ(l, 0)]];
+      clips.HitReact[up] = [[0, pose(S, l, 0, 0)], [0.1, pose(S, l, -0.15, 0.25)], [0.4, pose(S, l, 0, 0)]];
+      clips.Death[up] = [[0, pose(S, l, 0, 0)], [0.3, pose(S, l, -0.2, 0.4)], [1.0, pose(S, l, -0.3, -0.5)]];
+      clips.Death[lo] = [[0, bendQ(l, 0)], [1.0, bendQ(l, -0.9)]];
+      return;
+    }
+    // walking legs: alternate groups (front right with the second left...), each swings forward with its tip lifted,
+    // then pushes back planted
+    const ph = ((j + (S === 'L' ? 1 : 0)) % 2) * Math.PI;
+    clips.Walk[up] = loop(T, steps, (a) => pose(S, l, Math.sin(a + ph) * A, Math.max(0, Math.cos(a + ph)) * LIFT));
+    clips.Walk[lo] = loop(T, steps, (a) => bendQ(l, -Math.max(0, Math.cos(a + ph)) * LIFT * (o.bend ?? 0.45)));
+    clips.Idle[up] = loop(2.4, steps, (a) => pose(S, l, 0.025 * Math.sin(a + j), 0.02 * Math.sin(a * 2 + j * 1.3)));
+    // the attack: the front pair rises (a spider rearing up), the rest brace
+    const front = j === (o.claws ?? 0);
+    if (kind === 'spider' && front) {
+      clips.Punch[up] = [[0, pose(S, l, 0, 0)], [0.22, pose(S, l, 0.2, 0.8)], [0.38, pose(S, l, 0.15, -0.15)], [0.55, pose(S, l, 0.1, -0.05)], [0.9, pose(S, l, 0, 0)]];
+      clips.Punch[lo] = [[0, bendQ(l, 0)], [0.22, bendQ(l, -0.3)], [0.38, bendQ(l, 0.25)], [0.9, bendQ(l, 0)]];
+    } else {
+      clips.Punch[up] = [[0, pose(S, l, 0, 0)], [0.22, pose(S, l, -0.06, 0.06)], [0.38, pose(S, l, 0.06, -0.04)], [0.9, pose(S, l, 0, 0)]];
+    }
+    clips.HitReact[up] = [[0, pose(S, l, 0, 0)], [0.1, pose(S, l, 0, 0.18)], [0.4, pose(S, l, 0, 0)]];
+    // death: the legs curl in under it like a dead bug's
+    clips.Death[up] = [[0, pose(S, l, 0, 0)], [0.3, pose(S, l, 0, 0.3)], [1.0, pose(S, l, 0, 0.55)]];
+    clips.Death[lo] = [[0, bendQ(l, 0)], [0.3, bendQ(l, -0.4)], [1.0, bendQ(l, -1.3)]];
+  });
+  const X = (a) => qAx([1, 0, 0], a), Y = (a) => qAx([0, 1, 0], a), Z = (a) => qAx([0, 0, 1], a);
+  clips.Idle.Body = loop(2.4, steps, (a) => qMul(X(0.015 * Math.sin(a * 2)), Z(0.01 * Math.sin(a))));
+  clips.Idle['Body.t'] = loop(2.4, steps, (a) => [0, 0.004 * Math.sin(a * 2), 0]);
+  clips.Idle.Head = loop(2.4, steps, (a) => qMul(Y(0.06 * Math.sin(a)), X(0.03 * Math.sin(a * 2 + 0.6))));
+  clips.Walk.Body = loop(T, steps, (a) => qMul(Z(0.025 * Math.sin(a)), X(0.015 * Math.sin(a * 2))));
+  clips.Walk['Body.t'] = loop(T, steps, (a) => [0, Math.abs(Math.sin(a)) * 0.012, 0]);
+  clips.Walk.Head = loop(T, steps, (a) => Y(0.05 * Math.sin(a)));
+  m.tail.forEach((_, i) => {
+    const n = `Tail${i}`;
+    const sc = kind === 'scorpion' ? 1 : 0.6;
+    clips.Idle[n] = loop(2.4, steps, (a) => qMul(Y(0.05 * sc * Math.sin(a - i * 0.6)), X(0.04 * sc * Math.sin(a * 2 - i * 0.5))));
+    clips.Walk[n] = loop(T, steps, (a) => qMul(Y(0.07 * sc * Math.sin(a - i * 0.8)), X(0.03 * Math.sin(a * 2 - i))));
+    clips.HitReact[n] = [[0, X(0)], [0.1, X(-0.12)], [0.4, X(0)]];
+    if (kind === 'scorpion') {
+      // the sting: the tail coils back, then whips over the body at the target
+      clips.Punch[n] = [[0, X(0)], [0.22, X(-0.25)], [0.36, X(0.42)], [0.55, X(0.3)], [0.9, X(0)]];
+    } else {
+      clips.Punch[n] = [[0, X(0)], [0.22, X(0.1)], [0.38, X(-0.12)], [0.9, X(0)]];
+    }
+    clips.Death[n] = [[0, X(0)], [1.0, X(0.25)]];
+  });
+  // the attack: rear back, then lunge at the target
+  const rear = kind === 'spider' ? -0.32 : kind === 'mantis' ? -0.15 : -0.08;
+  clips.Punch.Body = [[0, X(0)], [0.22, X(rear)], [0.38, X(0.12)], [0.55, X(0.06)], [0.9, X(0)]];
+  clips.Punch['Body.t'] = [[0, [0, 0, 0]], [0.22, [0, 0.02, -0.04]], [0.38, [0, -0.01, 0.1]], [0.55, [0, 0, 0.06]], [0.9, [0, 0, 0]]];
+  clips.Punch.Head = [[0, X(0)], [0.22, X(-0.15)], [0.38, X(0.2)], [0.9, X(0)]];
+  clips.HitReact.Body = [[0, X(0)], [0.1, qMul(X(-0.14), Z(0.06))], [0.4, X(0)]];
+  clips.HitReact['Body.t'] = [[0, [0, 0, 0]], [0.1, [0, 0.01, -0.04]], [0.4, [0, 0, 0]]];
+  // death: it drops onto its belly and rolls half onto its side
+  clips.Death.Body = [[0, X(0)], [0.3, X(-0.2)], [1.0, qMul(Z(0.5), X(0.1))]];
+  clips.Death['Body.t'] = [[0, [0, 0, 0]], [0.3, [0, 0.03, 0]], [1.0, [0, -m.hipV * 0.55, 0]]];
+  return clips;
+}
+
 // ------------------------------------------------------------------ main
 const COLORS = { Root: [0.5, 0.5, 0.5], Hips: [0.2, 0.4, 1], Chest: [0.1, 0.8, 0.3], Head: [1, 0.9, 0.1], Tail: [0.6, 0.3, 0.1] };
+const LEG_COL = [[1, 0.2, 0.2], [1, 0.8, 0.1], [0.2, 0.9, 1], [0.7, 0.3, 1], [0.3, 1, 0.4]];
 const sideCol = (n) => {
+  if (n === 'Body') return [0.2, 0.4, 1];
+  if (/^Tail\d/.test(n)) return [[0.6, 0.3, 0.1], [0.9, 0.6, 0.3], [0.5, 0.2, 0.4], [1, 1, 1]][+n[4] % 4];
+  const lg = /^(Leg|Low)(\d)([RL])$/.exec(n);
+  if (lg) { const c = LEG_COL[+lg[2] % 5].map((x) => (lg[1] === 'Low' ? x * 0.5 : x)); return lg[3] === 'L' ? c.map((x) => x * 0.8 + 0.1) : c; }
   const base = /Upper|^Front[RL]$|Thigh|^Back[RL]$/.test(n) ? [1, 0.35, 0.05] : [1, 0, 0.6];
   return n.endsWith('L') ? base.map((c) => c * 0.55 + 0.1) : base;
 };
@@ -534,6 +909,12 @@ async function rig(io, inFile, outFile, id, debug) {
     BONES = bipedBones(m);
     wf = bipedWeights(m, BONES, o);
     clips = bipedClips(o, m);
+  } else if (o.type === 'bug') {
+    m = measureBug(N, I, o);
+    BONES = bugBones(m, o);
+    wf = bugWeights(m, o);
+    clips = bugClips(m, o);
+    console.log(id, 'legs', JSON.stringify(Object.fromEntries(Object.entries(m.legs).map(([S, L]) => [S, L.map((l) => [l.hip.map((x) => +x.toFixed(2)), l.knee.map((x) => +x.toFixed(2))])]))));
   } else {
     m = measureQuad(N, I, o, D);
     BONES = quadBones(m);
@@ -565,7 +946,7 @@ async function rig(io, inFile, outFile, id, debug) {
   const copyOf = new Int32Array(nv).fill(-1);
   let extra = 0;
   for (let i = 0; i < nv; i++) if (usedW[i] && usedB[i]) copyOf[i] = nv + extra++;
-  const NV = nv + extra;
+  let NV = nv + extra;
   const newI = new Uint32Array(I.length);
   const vside = new Array(NV).fill('');
   for (let t = 0; t < triW.length; t++) for (let k = 0; k < 3; k++) {
@@ -592,9 +973,96 @@ async function rig(io, inFile, outFile, id, debug) {
   }
   prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(NV > 65535 ? newI : new Uint16Array(newI)).setBuffer(buf));
   if (extra) console.log(id, 'weapon cut: split', extra, 'vertices');
+  // A bug's legs touch each other here and there (a foot against the next knee): a triangle between two legs would
+  // stretch into a sheet as they step apart. Each triangle goes to the leg most of its corners are on, and a vertex
+  // two legs share is split into one copy per leg (the same cut as a weapon's, above).
+  if (m.legOf && o.cut) {
+    const key = (i) => (m.legOf[i] >= 0 ? `${N[3 * i] < 0 ? 'R' : 'L'}${m.legOf[i]}` : '');
+    const cur = prim.getIndices().getArray();
+    const nv0 = N.length / 3;
+    const labs = Array.from({ length: nv0 }, () => new Set());
+    const triL = [];
+    for (let t = 0; t < cur.length; t += 3) {
+      const ks = [key(cur[t]), key(cur[t + 1]), key(cur[t + 2])];
+      const lab = ks.find((k, q) => k && ks.filter((x) => x === k).length >= 2) ?? (ks.filter(Boolean).length === 1 ? '' : ks.find(Boolean) ?? '');
+      triL.push(lab);
+      if (lab) for (let q = 0; q < 3; q++) labs[cur[t + q]].add(lab);
+    }
+    const copies = new Map();
+    let NV2 = nv0;
+    const side = [], leg = [];
+    for (let i = 0; i < nv0; i++) {
+      const own = key(i);
+      for (const l of labs[i]) if (l !== own) { copies.set(`${i}|${l}`, NV2); side[NV2] = l[0]; leg[NV2] = +l.slice(1); NV2++; }
+    }
+    if (NV2 > nv0) {
+      const out = new Uint32Array(cur.length);
+      for (let t = 0; t < cur.length; t += 3) for (let q = 0; q < 3; q++) {
+        const v = cur[t + q];
+        out[t + q] = triL[t / 3] && triL[t / 3] !== key(v) ? copies.get(`${v}|${triL[t / 3]}`) : v;
+      }
+      const src = [...copies.entries()].map(([k, to]) => [+k.split('|')[0], to]);
+      for (const sem of prim.listSemantics()) {
+        const acc = prim.getAttribute(sem);
+        const arr = sem === 'POSITION' ? P : acc.getArray();
+        const sz = acc.getElementSize();
+        const dst = new arr.constructor(NV2 * sz);
+        dst.set(arr);
+        for (const [f, to] of src) for (let k = 0; k < sz; k++) dst[to * sz + k] = arr[f * sz + k];
+        if (sem === 'POSITION') P = dst; else acc.setArray(dst);
+      }
+      const N2 = new Float32Array(NV2 * 3);
+      N2.set(N);
+      for (const [f, to] of src) for (let k = 0; k < 3; k++) N2[to * 3 + k] = N[f * 3 + k];
+      N = N2;
+      const lo = new Int16Array(NV2);
+      lo.set(m.legOf);
+      const ls = [];
+      for (let i = 0; i < nv0; i++) ls[i] = N[3 * i] < 0 ? 'R' : 'L';
+      for (const [, to] of src) { lo[to] = leg[to]; ls[to] = side[to]; }
+      m.legOf = lo;
+      m.legSide = ls;
+      prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(NV2 > 65535 ? out : new Uint16Array(out)).setBuffer(buf));
+      console.log(id, 'legs cut apart: split', NV2 - nv0, 'vertices');
+      NV = NV2;
+    }
+  }
   const J = new Uint16Array(NV * 4), W = new Float32Array(NV * 4), C = new Float32Array(NV * 3);
+  let all = Array.from({ length: NV }, (_, i) => (vside[i] ? { [`ForeArm${vside[i]}`]: 1 } : wf(N[3 * i], N[3 * i + 1], N[3 * i + 2], true, i)));
+  if (m.legOf && !o.cut) {
+    // a bug's legs are fused where they touch: soften the weights over the surface there, so the joint stretches over
+    // a few triangles instead of tearing one sheet
+    const posKey = new Map(), weld = new Int32Array(NV);
+    for (let i = 0; i < NV; i++) {
+      const k = `${Math.round(N[3 * i] * 2000)},${Math.round(N[3 * i + 1] * 2000)},${Math.round(N[3 * i + 2] * 2000)}`;
+      if (!posKey.has(k)) posKey.set(k, i);
+      weld[i] = posKey.get(k);
+    }
+    const nb = Array.from({ length: NV }, () => new Set());
+    const ix = prim.getIndices().getArray();
+    for (let t = 0; t < ix.length; t += 3) for (const [x, y] of [[ix[t], ix[t + 1]], [ix[t + 1], ix[t + 2]], [ix[t], ix[t + 2]]]) {
+      nb[weld[x]].add(weld[y]); nb[weld[y]].add(weld[x]);
+    }
+    const legV = [];
+    for (let i = 0; i < NV; i++) if (weld[i] === i && m.legOf[i] >= 0) legV.push(i);
+    for (let it = 0; it < (o.smooth ?? 4); it++) {
+      const next = all.slice();
+      for (const i of legV) {
+        const acc = {};
+        let n = 0;
+        for (const y of nb[i]) { n++; for (const [k, x] of Object.entries(all[y])) acc[k] = (acc[k] ?? 0) + x; }
+        if (!n) continue;
+        const mix = {};
+        for (const [k, x] of Object.entries(all[i])) mix[k] = x * 0.5;
+        for (const [k, x] of Object.entries(acc)) mix[k] = (mix[k] ?? 0) + (x / n) * 0.5;
+        next[i] = mix;
+      }
+      all = next;
+    }
+    for (let i = 0; i < NV; i++) all[i] = all[weld[i]];
+  }
   for (let i = 0; i < NV; i++) {
-    const wts = vside[i] ? { [`ForeArm${vside[i]}`]: 1 } : wf(N[3 * i], N[3 * i + 1], N[3 * i + 2], true);
+    const wts = all[i];
     const w = Object.entries(wts).filter(([, x]) => x > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const s = w.reduce((a, [, x]) => a + x, 0);
     w.forEach(([k, x], j) => { J[i * 4 + j] = B[k]; W[i * 4 + j] = x / s; });
@@ -646,6 +1114,7 @@ async function rig(io, inFile, outFile, id, debug) {
   }
   const inv = (q) => [-q[0], -q[1], -q[2], q[3]];
   const qFor = (bone, e) => {
+    if (e.length === 4) return e; // already a quaternion (the bugs' clips)
     const q = quat(e);
     const mm = /^(UpperArm|ForeArm)([RL])$/.exec(bone);
     if (!o.tpose || !mm) return q;
