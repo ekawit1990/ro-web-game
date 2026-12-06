@@ -756,6 +756,12 @@ button.wm-globe { align-self: flex-end; margin-top: 6px; padding: 5px 12px; font
 @media (pointer: coarse), (max-height: 520px) { .mini-online { width: 104px; font-size: 10px; padding: 1px 4px; } }
 @media (max-width: 640px) { .mini-online { width: 100px; } }
 .rank-btn { top: 128px; }
+/* มุมกล้อง (2026-12-05): left of the ranking button; narrow phones: under the ride button */
+.cam-btn { top: 128px; right: 220px; }
+.cam-btn.on { background: linear-gradient(#ffd98a, #e0a030); color: #2a1a00; border-color: #a06a10; }
+@media (pointer: coarse), (max-height: 520px) { .cam-btn { top: 112px; right: 176px; } }
+@media (max-width: 640px) { .cam-btn { right: 120px; top: 308px; } }
+@media (max-width: 640px) and ((pointer: coarse) or (max-height: 520px)) { .cam-btn { top: 268px; } }
 @media (pointer: coarse), (max-height: 520px) { .rank-btn { top: 112px; } }
 .rw.rank { width: 380px; max-width: calc(100vw - 12px); }
 .rk-wrap { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }

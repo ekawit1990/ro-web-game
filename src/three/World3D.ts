@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Room } from '@colyseus/sdk';
 import { CLASSES, CROWD_MAX, ClassKey, ELEMENTS, ITEMS, monsterElement, MAX_LEVEL, MONSTERS, MONSTER_SKILLS, SKILLS, SPAWNS, canUseSkill, isBuffSkill, skillPower, skillSp, skillsOf, targetsGround, targetsMonster, targetsPlayer, outfitOf, vrmHatOf, WAVE_FALL_MS } from '../data';
 import { findPath, GameMap, Npc, THEMES, isLava, walkable } from '../game/maps';
+import { Atmosphere } from './sky';
 import type { Session } from '../game/session';
 import { escapeHtml } from '../ui/screens';
 import { MONSTER_RELEASE_MS, MonsterAnim, type MonsterAnimator, leanToCamera, preloadMonsters, tickMonsterDeform, upgradeMonster } from './monsters';
@@ -251,6 +252,13 @@ export class World3D {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
   private sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  /** Sky, scenery outside the map, day/night and weather (sky.ts). */
+  atmo: Atmosphere | null = null;
+  /** Low camera (see the sky and the horizon), toggled by the camera button, remembered per device. */
+  lowCam = localStorage.getItem('ml-lowcam') === '1';
+  private camFree = 12;
+  /** Tiles blocked only by a tree: the low camera may look through those. */
+  private treeTiles?: Set<number>;
   private sunOffset = new THREE.Vector3(-8, 14, 6);
   private ray = new THREE.Raycaster();
   private clock = new THREE.Clock();
@@ -458,7 +466,8 @@ export class World3D {
     renderer!.toneMapping = THREE.NeutralToneMapping;
     renderer!.toneMappingExposure = mood.exposure;
     useRim(mood.rim);
-    this.scene.add(new THREE.HemisphereLight(mood.sky, mood.ground, mood.skyI));
+    const hemi = new THREE.HemisphereLight(mood.sky, mood.ground, mood.skyI);
+    this.scene.add(hemi);
     this.sun.color.set(mood.sun);
     this.sun.intensity = mood.sunI;
     this.sunOffset.copy(sunDir(mood)).multiplyScalar(30);
@@ -473,6 +482,7 @@ export class World3D {
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
+    this.atmo = new Atmosphere(this.scene, this.map, this.sun, hemi, mood, far, (e) => (renderer!.toneMappingExposure = e));
     if (!PHONE && !lite) {
       for (let i = 0; i < 3; i++) {
         const l = new THREE.PointLight(0xffffff, 0, 9, 1.6);
@@ -1200,6 +1210,14 @@ export class World3D {
     return !!this.me.mountId;
   }
 
+  /** The camera button: a low camera that sees the sky and the horizon, or the usual view from above. */
+  toggleLowCam() {
+    this.lowCam = !this.lowCam;
+    localStorage.setItem('ml-lowcam', this.lowCam ? '1' : '0');
+    if (this.lowCam && this.dist > 18) this.dist = 15;
+    return this.lowCam;
+  }
+
   // ------------------------------------------------------------ server messages
 
   private listen() {
@@ -1622,12 +1640,38 @@ export class World3D {
     // zoomed in past the usual range, the camera drops lower and looks at the chest: a closer, over-the-shoulder view
     const d = this.dist;
     const near = THREE.MathUtils.smoothstep(d, MIN_ZOOM, 9);
-    const pitch = THREE.MathUtils.lerp(0.32, this.pitch, near);
-    this.camTarget.lerp(this.labelAt.set(this.me.x, THREE.MathUtils.lerp(1.15, 0.8, near), this.me.y), Math.min(1, dt * 8));
+    let pitch = THREE.MathUtils.lerp(0.2, this.pitch, near);
+    let lookY = THREE.MathUtils.lerp(1.15, 0.8, near);
+    if (this.lowCam) {
+      // low, behind the player: the sky and the scenery outside the map come into view
+      const far = THREE.MathUtils.smoothstep(d, MIN_ZOOM, 24);
+      pitch = THREE.MathUtils.lerp(0.1, 0.26, far);
+      lookY = THREE.MathUtils.lerp(1.3, 2.4, far);
+    }
+    if (this.lowCam) {
+      // the low camera doesn't sit inside a house: pull in to the first blocked tile behind the player
+      let free = d;
+      const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw);
+      for (let s = 1.2; s < d; s += 0.5) {
+        const x = Math.floor(this.me.x + sx * Math.cos(pitch) * s), y = Math.floor(this.me.y + sz * Math.cos(pitch) * s);
+        if (lookY + Math.sin(pitch) * s < 5 && this.map.blocked[y]?.[x] && !(this.treeTiles ??= new Set(this.map.objects.filter((o) => o.kind === 'tree').map((o) => Math.floor(o.y) * 4096 + Math.floor(o.x)))).has(y * 4096 + x)) {
+          free = Math.max(MIN_ZOOM, s - 0.6);
+          break;
+        }
+      }
+      this.camFree += (free - this.camFree) * Math.min(1, dt * (free < this.camFree ? 12 : 3));
+    } else this.camFree = d;
+    const fov = this.lowCam ? 50 : 40;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.camTarget.lerp(this.labelAt.set(this.me.x, lookY, this.me.y), Math.min(1, dt * 8));
+    const cd = Math.min(d, this.camFree);
     this.camera.position.set(
-      this.camTarget.x + Math.sin(this.yaw) * Math.cos(pitch) * d,
-      this.camTarget.y + Math.sin(pitch) * d,
-      this.camTarget.z + Math.cos(this.yaw) * Math.cos(pitch) * d,
+      this.camTarget.x + Math.sin(this.yaw) * Math.cos(pitch) * cd,
+      this.camTarget.y + Math.sin(pitch) * cd,
+      this.camTarget.z + Math.cos(this.yaw) * Math.cos(pitch) * cd,
     );
     this.camera.lookAt(this.camTarget);
     if (this.shakeT > 0) {
@@ -1642,6 +1686,7 @@ export class World3D {
     this.viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.viewProj);
     if (this.frameNo % 10 === 0) this.cullScenery();
+    this.atmo?.update(dt, this.camera, this.camTarget);
     this.tickEpic(dt);
     if (composer && !lite && this.glowAmt > 0.01) {
       composer.render.scene = this.scene;

@@ -1016,6 +1016,13 @@ export class Hud implements WorldHooks {
     // อันดับผู้กล้า under the auto button (2026-11-13)
     this.root.insertAdjacentHTML('beforeend', `<button id="rank-btn" class="guide-btn rank-btn" title="อันดับผู้กล้า: เลเวลสูงสุดไล่ลงมา (Alt+R)"><i>${UI_ICONS.rank}</i><span>อันดับ</span></button>`);
     this.root.querySelector('#rank-btn')!.addEventListener('click', () => this.toggleRank());
+    this.root.insertAdjacentHTML('beforeend', `<button id="cam-btn" class="guide-btn cam-btn" title="มุมกล้อง: มองจากบน / มุมต่ำเห็นท้องฟ้า (Alt+C)"><i>${UI_ICONS.camera}</i><span>กล้อง</span></button>`);
+    const camBtn = this.root.querySelector('#cam-btn')!;
+    camBtn.classList.toggle('on', localStorage.getItem('ml-lowcam') === '1');
+    camBtn.addEventListener('click', () => {
+      const on = this.actions.scene()?.toggleLowCam();
+      if (on !== undefined) camBtn.classList.toggle('on', on);
+    });
     // คู่มืออาชีพ: left of the guide button (2026-11-14)
     this.root.insertAdjacentHTML('beforeend', `<button id="class-btn" class="guide-btn class-btn" title="คู่มืออาชีพ: รายละเอียดอาชีพและสกิล"><i>${UI_ICONS.classes}</i><span>อาชีพ</span></button>`);
     this.root.querySelector('#class-btn')!.addEventListener('click', () => this.toggleClasses());
@@ -3221,6 +3228,7 @@ export class Hud implements WorldHooks {
       else if (e.altKey && k === 'g') this.toggle('guild');
       else if (e.altKey && k === 'g') this.toggleGuide();
       else if (e.altKey && k === 'r') this.toggleRank();
+      else if (e.altKey && k === 'c') (this.root.querySelector('#cam-btn') as HTMLButtonElement | null)?.click();
       else if (k === 'tab') this.root.querySelector('#minimap')!.classList.toggle('hidden');
       else if (k === 'insert') this.actions.scene()?.toggleSit();
       else if (k === 'escape') {
