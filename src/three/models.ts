@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { Appearance, ClassKey, HAIR_COLORS, ITEMS, MONSTERS } from '../data';
-import { canvasTexture, mesh, outline, outlineByNormals, shade, shadows, sparkTexture, toon } from './toon';
-import { buildHat } from './hats';
+import { canvasTexture, mesh, outline, shade, shadows, sparkTexture, toon } from './toon';
 import { buildGlasses, glassesOf } from './glasses';
-import { useBlenderHat } from './blenderHats';
+import { useMeshyHat } from './meshyHats';
 
 /**
  * Chibi anime characters and monsters built from primitives (no third-party models).
@@ -381,33 +380,11 @@ export function setHat(rig: CharRig, item: string) {
   if (rig.hat === item) return;
   rig.hat = item;
   rig.hatSlot.clear();
+  const h = ITEMS[item]?.mhat;
+  if (!h) return;
   const g = new THREE.Group();
-  if (item === 'note_ribbon') {
-    const pink = toon('#ff6fae');
-    for (const s of [-1, 1]) {
-      const wing = mesh(new THREE.ConeGeometry(0.1, 0.2, 4), pink, s * 0.11, 0, 0);
-      wing.rotation.z = s * Math.PI / 2;
-      g.add(wing);
-    }
-    g.add(mesh(S(0.05), toon('#ff3d8b')));
-    g.position.set(0.16, 0.3, 0.05);
-    g.rotation.z = -0.4;
-  } else if (item === 'rock_cap') {
-    g.add(mesh(new THREE.SphereGeometry(0.37, 20, 10, 0, Math.PI * 2, 0, 1.35), toon('#212121'), 0, 0.03, 0));
-    const brim = mesh(CYL(0.24, 0.24, 0.025, 20), toon('#111111'), 0, 0.12, 0.3);
-    brim.scale.set(1.2, 1, 0.8);
-    g.add(brim);
-    g.add(mesh(new THREE.OctahedronGeometry(0.06), toon('#ffd600'), 0, 0.3, 0.27));
-  } else if (!buildHat(g, ITEMS[item]?.hat)) return;
-  outline(g, 0.012);
-  shadows(g);
   rig.hatSlot.add(g);
-  const look = ITEMS[item]?.hat;
-  // the smoother Blender model of the same hat replaces this one once it has loaded
-  if (look) useBlenderHat(g, look, () => rig.hat === item && g.parent === rig.hatSlot, (h) => {
-    outlineByNormals(h, 0.01);
-    shadows(h);
-  });
+  useMeshyHat(g, h, () => rig.hat === item && g.parent === rig.hatSlot);
 }
 
 /** A headband over the top of the head (half torus). */
