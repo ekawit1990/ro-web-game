@@ -109,6 +109,7 @@ export const RIGS = {
   // no legs: a fish tail that sways (tailSway radians), tentacles that wave (kind octopus)
   ML067: { type: 'bug', kind: 'mermaid', legs: 0, hub: 0.05, hipV: 0.4, headV: 0.62, tailSway: 0.35, legTop: -1, body: [[1, 1]], tail: [[0.33, 0.1], [0.15, 0.05], [0.07, -0.1]], tailTip: [0.25, -0.28], isTail: (u, v, w) => v < 0.32 }, // mermaid
   ML068: { type: 'bug', kind: 'octopus', legs: 4, legTop: 0.45, head: 0.9, tail: [], under: [0.45, 0.14], body: [[0.3, 0.12], [0.15, 0.2], [0.0, 0.22], [-0.15, 0.2], [-0.3, 0.1]] }, // octopus pirate
+  ML024: { type: 'bug', kind: 'shark', legs: 0, hub: 0.1, hipV: 0.45, head: 0.7, tailSway: 0.3, legTop: -1, body: [[2, 2]], tail: [[0.45, -0.1], [0.45, -0.45], [0.45, -0.75]], tailTip: [0.45, -1.1], isTail: (u, v, w) => w < -0.07 }, // shark
   ML005: { type: 'quad', belly: 0.16, front: 0.38, back: -0.2, legU: 0.18, neck: 0.28, tail: -0.48 }, // calico cat
   ML015: { type: 'quad', belly: 0.33, front: 0.45, back: -0.3, legU: 0.2, neck: 0.42, tail: -0.45 }, // wolf
   ML026: { type: 'quad', belly: 0.35, front: 0.38, back: -0.32, legU: 0.18, neck: 0.42, tail: -0.5 }, // grey wolf
@@ -826,8 +827,15 @@ function bugClips(m, o) {
       // claws / raptorial arms: held up, open and close; a little sway in a walk
       clips.Idle[up] = loop(2.4, steps, (a) => pose(S, l, 0.04 * Math.sin(a), 0.05 + 0.04 * Math.sin(a * 2)));
       clips.Idle[lo] = loop(2.4, steps, (a) => bendQ(l, 0.1 * Math.sin(a * 2 + (S === 'L' ? 1 : 0))));
-      clips.Walk[up] = loop(T, steps, (a) => pose(S, l, 0.08 * Math.sin(a + (S === 'L' ? Math.PI : 0)), 0.08));
-      clips.Walk[lo] = loop(T, steps, (a) => bendQ(l, -0.08 + 0.06 * Math.sin(a)));
+      if (kind === 'mantis') {
+        // the mantis's big raptorial arms rock with its steps: left and right in turn, lifting and folding
+        const ph = S === 'L' ? Math.PI : 0;
+        clips.Walk[up] = loop(T, steps, (a) => pose(S, l, 0.22 * Math.sin(a + ph), 0.1 + 0.2 * Math.max(0, Math.cos(a + ph))));
+        clips.Walk[lo] = loop(T, steps, (a) => bendQ(l, -0.3 * Math.max(0, Math.cos(a + ph)) + 0.12 * Math.sin(a + ph)));
+      } else {
+        clips.Walk[up] = loop(T, steps, (a) => pose(S, l, 0.08 * Math.sin(a + (S === 'L' ? Math.PI : 0)), 0.08));
+        clips.Walk[lo] = loop(T, steps, (a) => bendQ(l, -0.08 + 0.06 * Math.sin(a)));
+      }
       // the strike: wind up (raised, pulled back), then lunge forward and down, snap shut
       const sgn = kind === 'mantis' ? 1 : 1;
       clips.Punch[up] = [[0, pose(S, l, 0, 0)], [0.22, pose(S, l, -0.25, 0.55 * sgn)], [0.38, pose(S, l, 0.35, -0.25)], [0.55, pose(S, l, 0.25, -0.15)], [0.9, pose(S, l, 0, 0)]];
