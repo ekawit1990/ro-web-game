@@ -7032,6 +7032,67 @@
    "mvp": true,
    "reqLevel": 1,
    "desc": "ซูเปอร์ไบค์สีแดงเพลิง ดุดันที่สุดในบรรดาพาหนะทั้งหมด สวมใส่แล้ว All Status +20 กดปุ่ม 🛵 ขี่รถ เดินเร็วขึ้น 150% (ดรอปจากบอส MVP ยมทูตเคียวโลหิต และราชาเสือโคร่ง เท่านั้น โอกาส 0.01%, ไม่มีขายในร้าน)"
+  },
+  "dark_saber_shard": {
+   "name": "เศษดาบโลหิตเซเบอร์",
+   "type": "loot",
+   "price": 1500,
+   "color": "#c0102a",
+   "weight": 2,
+   "desc": "เศษใบดาบสีเลือดที่ยังอุ่นอยู่ ร่องรอยจากดาบของดาร์กเซเบอร์ (ขายได้)"
+  },
+  "dark_saber_cloak": {
+   "name": "ผ้าคลุมวิญญาณขาดวิ่น",
+   "type": "loot",
+   "price": 1500,
+   "color": "#3a1450",
+   "weight": 4,
+   "desc": "ผ้าคลุมสีม่วงดำขาดเป็นริ้ว มีหน้าวิญญาณลอยวนอยู่รอบๆ (ขายได้)"
+  },
+  "necro_moon_orb": {
+   "name": "ลูกแก้วจันทร์โลหิต",
+   "type": "loot",
+   "price": 1500,
+   "color": "#e0203a",
+   "weight": 2,
+   "desc": "ลูกแก้วสีแดงจากหัวคทาจอมเวท ข้างในมีแสงจันทร์สีเลือดวนอยู่ (ขายได้)"
+  },
+  "necro_crown_spike": {
+   "name": "หนามมงกุฎจอมเวท",
+   "type": "loot",
+   "price": 1500,
+   "color": "#c9a24a",
+   "weight": 2,
+   "desc": "หนามทองหม่นที่หักจากมงกุฎของจอมเวทจันทร์โลหิต (ขายได้)"
+  },
+  "card_dark_saber": {
+   "name": "การ์ดดาร์กเซเบอร์",
+   "type": "card",
+   "price": 10000,
+   "color": "#c0102a",
+   "weight": 1,
+   "card": {
+    "slot": "weapon",
+    "bonus": {
+     "agi": 99
+    }
+   },
+   "desc": "อัศวินดาบโลหิตแห่งปราสาทร้างโอเปร่า วิญญาณที่ตายด้วยดาบเล่มนี้ลอยวนรอบตัวเขา (บอส MVP) · เสียบได้ในช่องการ์ดของอาวุธ · AGI +99 · เสียบแล้วถอดไม่ได้"
+  },
+  "card_crimson_necro": {
+   "name": "การ์ดจอมเวทจันทร์โลหิต",
+   "type": "card",
+   "price": 10000,
+   "color": "#e0203a",
+   "weight": 1,
+   "card": {
+    "slot": "head",
+    "bonus": {
+     "castPct": 100,
+     "delayPct": 50
+    }
+   },
+   "desc": "จอมเวทผู้ปลุกวิญญาณใต้แสงจันทร์สีเลือดแห่งป่าไม้ตาย (บอส MVP) · เสียบได้ในช่องการ์ดของหมวก · ลดเวลาร่ายเวทย์ 100% (ร่ายทันที) · ลดดีเลย์ใช้สกิล (คูลดาวน์) 50% · เสียบแล้วถอดไม่ได้"
   }
  },
  "shop": [
@@ -13150,6 +13211,177 @@
    "voice": "roar",
    "kind": "สัตว์",
    "rarity": "MVP"
+  },
+  "dark_saber": {
+   "name": "ดาร์กเซเบอร์",
+   "level": 100,
+   "hp": 540000,
+   "atk": 860,
+   "def": 115,
+   "exp": 40000,
+   "jobExp": 30000,
+   "zeny": [
+    8000,
+    20000
+   ],
+   "speed": 75,
+   "aggressive": true,
+   "color": "#c0102a",
+   "size": 2.2,
+   "glow": "#7a2cff",
+   "element": [
+    "shadow",
+    4
+   ],
+   "boss": true,
+   "mvp": true,
+   "skills": [
+    "saber_sweep",
+    "saber_dash",
+    "saber_storm",
+    "saber_doom"
+   ],
+   "drops": [
+    [
+     "dark_saber_shard",
+     1.0
+    ],
+    [
+     "dark_saber_cloak",
+     1.0
+    ],
+    [
+     "pure_tuning_ore",
+     0.3
+    ],
+    [
+     "gold_velvet",
+     0.3
+    ],
+    [
+     "mount_vespa_beige",
+     0.0001
+    ],
+    [
+     "mount_vespa_gold",
+     0.0001
+    ],
+    [
+     "mount_vespa_pastel",
+     0.0001
+    ],
+    [
+     "mount_moto_street",
+     0.0001
+    ],
+    [
+     "mount_superbike_real",
+     0.0001
+    ],
+    [
+     "mount_superbike_style",
+     0.0001
+    ],
+    [
+     "mount_superbike_fury",
+     0.0001
+    ],
+    [
+     "card_dark_saber",
+     0.0001
+    ]
+   ],
+   "model": "Dark_Saber",
+   "modelScale": 1.8,
+   "voice": "growl",
+   "kind": "อันเดด",
+   "rarity": "MVP"
+  },
+  "crimson_necro": {
+   "name": "จอมเวทจันทร์โลหิต",
+   "level": 100,
+   "hp": 480000,
+   "atk": 800,
+   "def": 95,
+   "exp": 40000,
+   "jobExp": 30000,
+   "zeny": [
+    8000,
+    20000
+   ],
+   "speed": 60,
+   "aggressive": true,
+   "color": "#e0203a",
+   "size": 2.2,
+   "glow": "#ff2a4a",
+   "element": [
+    "undead",
+    4
+   ],
+   "boss": true,
+   "mvp": true,
+   "ranged": "magic",
+   "skills": [
+    "necro_chain",
+    "necro_moonfire",
+    "necro_curse",
+    "necro_eclipse"
+   ],
+   "drops": [
+    [
+     "necro_moon_orb",
+     1.0
+    ],
+    [
+     "necro_crown_spike",
+     1.0
+    ],
+    [
+     "pure_tuning_ore",
+     0.3
+    ],
+    [
+     "gold_velvet",
+     0.3
+    ],
+    [
+     "mount_vespa_beige",
+     0.0001
+    ],
+    [
+     "mount_vespa_gold",
+     0.0001
+    ],
+    [
+     "mount_vespa_pastel",
+     0.0001
+    ],
+    [
+     "mount_moto_street",
+     0.0001
+    ],
+    [
+     "mount_superbike_real",
+     0.0001
+    ],
+    [
+     "mount_superbike_style",
+     0.0001
+    ],
+    [
+     "mount_superbike_fury",
+     0.0001
+    ],
+    [
+     "card_crimson_necro",
+     0.0001
+    ]
+   ],
+   "model": "Crimson_Necromancer",
+   "modelScale": 1.8,
+   "voice": "wail",
+   "kind": "อันเดด",
+   "rarity": "MVP"
   }
  },
  "spawns": [
@@ -14188,6 +14420,30 @@
     54,
     64
    ]
+  },
+  {
+   "map": "ruins",
+   "monster": "dark_saber",
+   "count": 1,
+   "area": [
+    56,
+    56,
+    70,
+    70
+   ],
+   "respawnSec": 3600
+  },
+  {
+   "map": "deadwood",
+   "monster": "crimson_necro",
+   "count": 1,
+   "area": [
+    36,
+    36,
+    48,
+    48
+   ],
+   "respawnSec": 3600
   }
  ],
  "levels": {
