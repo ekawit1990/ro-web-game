@@ -43,7 +43,7 @@ export const RELEASE = 0.42;
  *   tpose: { elbow, down } the sculpt holds its arms out level (T-pose): the elbow is at u = elbow and the arms are
  *   lowered by `down` radians in every clip so it stands with them by its sides. tail: w behind which (and under
  *   tailTop) the body is a tail (a Tail bone that sways) instead of legs. armU: |u| beyond which nothing is arm
- *   (wing tips). attack 'breath': the head draws back and lunges (the game fires from the mouth at RELEASE).
+ *   (wing tips). offStill: the free arm keeps its pose in the staff attack (a raised hand with a big sleeve). attack 'breath': the head draws back and lunges (the game fires from the mouth at RELEASE).
  * quad: belly (v under the body where the legs start), front / back (w of the front and back legs' tops),
  *   legU (u of the legs), neck (w beyond which it's the head and neck), tail (w behind which it's the tail).
  */
@@ -52,6 +52,8 @@ export const RIGS = {
   ML016: { type: 'biped', attack: 'none', crotch: 0.26, shoulder: 0.64, torso: 0.13, handLow: 0.3, neck: 0.67 }, // zombie kid
   ML017: { type: 'biped', attack: 'none', crotch: 0.09, shoulder: 0.42, torso: 0.17, handLow: 0.36, armTop: 0.46, neck: 0.46 }, // bud fighter
   ML018: { type: 'biped', attack: 'bow', crotch: 0.25, shoulder: 0.71, torso: 0.15, handLow: 0.35, neck: 0.74, weaponSide: 'R', weapons: [{ side: 'R', box: [-0.36, -0.17, 0.27, 0.68] }, { side: 'R', box: [-0.36, 0.0, 0.27, 0.68, 0.08, 0.45] }] }, // goblin archer
+  Dark_Saber: { type: 'biped', attack: 'melee', crotch: 0.32, shoulder: 0.68, torso: 0.15, handLow: 0.5, neck: 0.86, armU: 0.27, armW: [-0.08, 0.3], robe: true, weaponSide: 'R', weapons: [{ side: 'R', box: [-0.2, 0.36, 0.12, 0.56, 0.08, 0.45] }] }, // MVP Dark Saber (Meshy Crimson Soulreaper, 2026-12-06)
+  Crimson_Necromancer: { type: 'biped', attack: 'staff', crotch: 0.3, shoulder: 0.73, torso: 0.15, handLow: 0.52, neck: 0.8, armU: 0.42, armW: [-0.1, 0.45], offStill: true, robe: true, weaponSide: 'L', weapons: [{ side: 'L', box: [0.25, 0.62, 0.3, 0.95, 0.0, 0.4] }] }, // MVP necromancer (Meshy Crimson Moon Necromancer, 2026-12-06)
   ML025: { type: 'biped', attack: 'staff', crotch: 0.2, robe: true, shoulder: 0.68, torso: 0.19, handLow: 0.45, neck: 0.68, weapons: [{ side: 'R', box: [-0.46, -0.21, 0.0, 0.84] }] }, // goblin poison brewer
   ML027: { type: 'biped', attack: 'melee', crotch: 0.42, shoulder: 0.78, torso: 0.12, handLow: 0.46, neck: 0.86, weapons: [{ side: 'R', box: [-0.4, -0.13, 0.03, 0.42] }, { side: 'R', box: [-0.26, -0.1, 0.42, 0.56] }, { side: 'R', box: [-0.15, 0.0, 0.56, 0.72, -0.5, -0.1] }, { side: 'L', box: [0.06, 0.4, 0.24, 0.78, 0.03, 0.5] }] }, // skeleton, axe + shield
   ML023: { type: 'biped', attack: 'melee', crotch: 0.22, shoulder: 0.63, torso: 0.15, handLow: 0.32, neck: 0.75, weaponSide: 'R', weapons: [{ side: 'R', box: [-0.42, -0.14, 0.33, 0.84, 0.05, 0.6] }] }, // goblin with a curved blade (2026-12-06)
@@ -379,6 +381,7 @@ function bipedClips(o, m) {
       [`UpperArm${os}`]: [[0, [0, 0, 0]], [0.25, [-0.6, 0, 0.5 * zOut(os)]], [R, [-1.2, 0, 0.3 * zOut(os)]], [0.6, [-1.1, 0, 0.3 * zOut(os)]], [0.95, [0, 0, 0]]],
       Head: [[0, [0, 0, 0]], [0.25, [-0.15, 0, 0]], [R, [0.1, 0, 0]], [0.95, [0, 0, 0]]],
     };
+    if (o.offStill) delete clips.Punch[`UpperArm${os}`];
   } else if (atk === 'breath') {
     // rears back with the head high, then lunges with the jaws forward at R (the fire leaves the mouth), arms spread
     clips.Punch = {
