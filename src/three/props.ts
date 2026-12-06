@@ -11,6 +11,7 @@ import { buildCart, buildFountain, buildGoods, buildHedge, buildPlanter, buildSi
 import { buildPonds, hasPonds, pondField } from './pond';
 import { canvasTexture, mesh, outline, shade, shadows, toon } from './toon';
 import { PHONE } from './device';
+import { fadeable } from './houseFade';
 
 /** The static world: ground, buildings, market stalls, trees, lamps, fountain, portals. 1 unit = 1 tile. */
 
@@ -220,7 +221,7 @@ function wallTexture(width: number, height: number, floors: number, wall: string
 
 function building(o: Extract<Obj, { kind: 'building' }>): THREE.Group {
   const g = new THREE.Group();
-  const wallH = 0.9 + o.floors * 0.75;
+  const wallH = 0.9 + o.floors * 0.75 * 2; // life-size storeys (townScale.ts)
   const wall = WALLS[o.wall % WALLS.length];
   const roof = ROOFS[o.roof % ROOFS.length];
   const w = o.w - 0.1;
@@ -419,7 +420,7 @@ export function buildProps(map: GameMap): THREE.Group {
   for (const o of map.objects) {
     let obj: THREE.Object3D | null = null;
     switch (o.kind) {
-      case 'building': if (!o.style) obj = building(o); break; // desert houses are merged below
+      case 'building': if (!o.style) obj = fadeable(building(o)); break; // desert houses are merged below
       case 'palace': obj = buildPalace(o); break;
       case 'stall': obj = stall(o); break;
       case 'tree': trees.push({ x: o.x + 0.5, z: o.y + 0.5, s: o.big ? 1.3 : 0.95 }); break;

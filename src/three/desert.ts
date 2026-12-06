@@ -4,6 +4,8 @@ import type { Obj } from '../game/maps';
 import { canvasTexture, outline, shadows, toon } from './toon';
 import { PHONE } from './device';
 import { buildBlenderDesert } from './desertHouses';
+import { HOUSE_TALL } from './townScale';
+import { fadeable } from './houseFade';
 
 /**
  * The desert town's buildings, built from code: flat-roofed adobe houses (some with a little dome
@@ -191,6 +193,8 @@ export function buildDesertHouses(objects: Obj[]): THREE.Group | null {
   if (!p.solid.length) return null;
   const g = p.build();
   g.name = 'desert-houses';
+  g.scale.y = HOUSE_TALL; // life-size storeys (townScale.ts)
+  fadeable(g);
   // swapped for the Blender houses (desertHouses.ts) once they load; phones keep these light ones
   if (!PHONE) {
     const houses = objects.filter((o): o is House => o.kind === 'building' && o.style === 'desert');
@@ -200,7 +204,7 @@ export function buildDesertHouses(objects: Obj[]): THREE.Group | null {
         g.remove(c);
         (c as THREE.Mesh).geometry?.dispose();
       }
-      g.add(...b.children);
+      g.add(...fadeable(b).children);
     });
   }
   return g;

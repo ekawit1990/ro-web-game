@@ -4,6 +4,8 @@ import type { Obj } from '../game/maps';
 import { toon } from './toon';
 import { buildGoods } from './townprops';
 import { track } from '../ui/loadProgress';
+import { VILLAGE_MAX_SCALE, VILLAGE_TALL } from './townScale';
+import { fadeable } from './houseFade';
 
 /**
  * Low-poly medieval buildings and props by Quaternius (Medieval Village Pack, CC0),
@@ -76,7 +78,7 @@ function plan(objects: Obj[], cx: number, cy: number): Place[] {
       const face = o.face ?? (Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 1 : 3) : dz > 0 ? 0 : 2);
       const big = o.w * o.h >= 30;
       const list = big ? BIG : HOUSES;
-      out.push({ model: list[(b++ * 7 + o.x + o.y) % list.length], x, z, fw: o.w, fh: o.h, face, maxScale: 2.1, fill: 0.96 });
+      out.push({ model: list[(b++ * 7 + o.x + o.y) % list.length], x, z, fw: o.w, fh: o.h, face, maxScale: VILLAGE_MAX_SCALE, fill: 0.96 });
     } else if (o.kind === 'stall') {
       const x = o.x + 1, z = o.y + 1;
       out.push({ model: STALLS[st++ % 2], x, z, fw: 2, fh: 2, face: Math.abs(cx - x) > Math.abs(cy - z) ? (cx > x ? 1 : 3) : cy > z ? 0 : 2, maxScale: 1.9, fill: 0.95 });
@@ -133,6 +135,10 @@ export async function upgradeVillage(props: THREE.Group, objects: Obj[], center:
         g.scale.setScalar(0.85);
         placed.add(g);
       }
+    }
+    if (targets[i].kind === 'building') {
+      placed.scale.y = VILLAGE_TALL;
+      fadeable(placed);
     }
     props.add(placed);
     if (was) props.remove(was);
