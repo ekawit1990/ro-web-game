@@ -161,7 +161,9 @@ export type CardBonus = Partial<Record<StatKey | 'atk' | 'matk' | 'def' | 'mdef'
   /** PVP (2026-11-10): % more damage to players / % less damage taken from players */
   | 'pvpAtkPct' | 'pvpDefPct'
   /** ดูดเลือด (2026-11-18, การ์ดราชาเสือโคร่ง): this % of the damage you deal comes back to you as HP */
-  | 'lifestealPct', number>>;
+  | 'lifestealPct'
+  /** การ์ดจอมเวทจันทร์โลหิต (2026-12-06): % less cast time (100 = instant) / % shorter skill cooldown */
+  | 'castPct' | 'delayPct', number>>;
 
 export const cardFits = (card: ItemDef | undefined, equip: ItemDef | undefined) =>
   !!card?.card && !!equip && (card.card.slot === equip.type || (card.card.slot === 'head' && (equip.type === 'earring' || equip.type === 'glasses')));
@@ -421,6 +423,8 @@ export interface MonsterSkill {
   leap?: boolean;
   cooldown: number;
   belowHp?: number;
+  /** Draw it with another skill's effect and sound (an id of MONSTER_SKILLS); default its own. */
+  fx?: string;
 }
 export const MONSTER_SKILLS: Record<string, MonsterSkill> = {
   scythe_sweep: { name: 'เคียวโลหิตกวาดวิญญาณ', area: 'self', radius: 3.2, castMs: 900, mult: 1.6, cooldown: 7000 },
@@ -432,6 +436,16 @@ export const MONSTER_SKILLS: Record<string, MonsterSkill> = {
   tiger_pounce: { name: 'พยัคฆ์ตะปบ', area: 'target', radius: 0, range: 9, castMs: 800, mult: 1.5, leap: true, cooldown: 9000 },
   tiger_claws: { name: 'พายุกรงเล็บพยัคฆ์', area: 'ground', radius: 2.6, range: 9, castMs: 1500, mult: 2.1, cooldown: 9000 },
   tiger_roar: { name: 'คำรามราชันย์พงไพร', area: 'self', radius: 5.5, castMs: 2400, mult: 2.8, magic: true, cooldown: 20000, belowHp: 0.5 },
+  // ดาร์กเซเบอร์, MVP of เมืองปราสาทร้างโอเปร่า (2026-12-06): the reaper's / tiger king's effects
+  saber_sweep: { name: 'ดาบโลหิตกวาดวงพระจันทร์', area: 'self', radius: 3.4, castMs: 800, mult: 1.7, cooldown: 6500, fx: 'scythe_sweep' },
+  saber_dash: { name: 'พุ่งทะลวงเงามืด', area: 'target', radius: 0, range: 9, castMs: 600, mult: 1.6, leap: true, cooldown: 8000, fx: 'tiger_pounce' },
+  saber_storm: { name: 'พายุดาบโลหิต', area: 'ground', radius: 2.8, range: 9, castMs: 1300, mult: 2.2, cooldown: 9000, fx: 'tiger_claws' },
+  saber_doom: { name: 'ราตรีแห่งดาร์กเซเบอร์', area: 'self', radius: 5.5, castMs: 2400, mult: 3, magic: true, cooldown: 20000, belowHp: 0.5, fx: 'judgement' },
+  // จอมเวทจันทร์โลหิต, MVP of ป่าไม้ตายเพลงหลอน (2026-12-06)
+  necro_chain: { name: 'โซ่วิญญาณจันทร์โลหิต', area: 'target', radius: 0, range: 9, castMs: 700, mult: 1.3, magic: true, pull: true, cooldown: 9000, fx: 'soul_chain' },
+  necro_moonfire: { name: 'เพลิงจันทร์โลหิต', area: 'ground', radius: 2.6, range: 10, castMs: 1400, mult: 2.3, magic: true, cooldown: 7000, fx: 'hellfire' },
+  necro_curse: { name: 'คลื่นคำสาปมรณะ', area: 'self', radius: 3.6, castMs: 1000, mult: 1.8, magic: true, cooldown: 8000, fx: 'tiger_roar' },
+  necro_eclipse: { name: 'จันทรคราสโลหิต', area: 'self', radius: 6, castMs: 2800, mult: 3.2, magic: true, cooldown: 20000, belowHp: 0.5, fx: 'judgement' },
 };
 
 /** หมุนตัวแทง counts at most this many monsters around you. */
@@ -443,9 +457,14 @@ export const CAST_MIN_MS = 200;
  * Cast time in ms: every skill (เสียงสูง too, 2026-11-13) loses 1/150 of its cast time per point of DEX
  * (DEX 75 = half), down to CAST_MIN_MS. `dex` is the total with gear, cards and buffs.
  */
-export function castTime(s: SkillDef, dex: number) {
+export function castTime(s: SkillDef, dex: number, cutPct = 0) {
   if (!s.castMs) return 0;
-  return Math.round(Math.max(Math.min(s.castMs, CAST_MIN_MS), s.castMs * Math.max(0, 1 - dex / 150)));
+  const t = Math.max(Math.min(s.castMs, CAST_MIN_MS), s.castMs * Math.max(0, 1 - dex / 150));
+  return Math.round(t * Math.max(0, 1 - cutPct / 100));
+}
+/** A skill's cooldown (ms) after the % cut from cards (delayPct, capped at 90%). */
+export function skillCooldown(s: SkillDef, cutPct = 0, fallback = 0) {
+  return Math.round((s.cooldown ?? fallback) * (1 - Math.min(90, Math.max(0, cutPct)) / 100));
 }
 /** When the first volley of a 'waves' skill lands after it goes off (the notes falling out of the sky). */
 export const WAVE_FALL_MS = 300;
@@ -655,6 +674,9 @@ export interface Derived {
   pvpDef?: number;
   /** % of the damage dealt that heals you (cards) */
   lifesteal?: number;
+  /** % less cast time / % shorter skill cooldowns (cards) */
+  castCut?: number;
+  delayCut?: number;
 }
 
 /** Walking speed multiplier (10% slower since 2026-11-05, half of that again 2026-11-15, then 30% faster again 2026-11-15: 0.45 x 1.3). */
@@ -689,7 +711,7 @@ export function derive(base: Character, inv: InvItem[], buffs: Buffs = {}): Deri
   // cards in worn equipment
   const card: Required<CardBonus> = {
     str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0, atk: 0, matk: 0, def: 0, mdef: 0, hit: 0, flee: 0, crit: 0, aspd: 0,
-    maxHp: 0, maxSp: 0, maxHpPct: 0, maxSpPct: 0, atkPct: 0, matkPct: 0, pvpAtkPct: 0, pvpDefPct: 0, lifestealPct: 0,
+    maxHp: 0, maxSp: 0, maxHpPct: 0, maxSpPct: 0, atkPct: 0, matkPct: 0, pvpAtkPct: 0, pvpDefPct: 0, lifestealPct: 0, castPct: 0, delayPct: 0,
   };
   for (const row of worn) {
     for (const [k, v] of Object.entries(ITEMS[row.item_id].bonus ?? {}) as [keyof CardBonus, number][]) card[k] += v;
@@ -748,6 +770,8 @@ export function derive(base: Character, inv: InvItem[], buffs: Buffs = {}): Deri
     pvpAtk: card.pvpAtkPct,
     pvpDef: Math.min(60, card.pvpDefPct),
     lifesteal: Math.min(50, card.lifestealPct),
+    castCut: Math.min(100, card.castPct),
+    delayCut: Math.min(90, card.delayPct),
   };
 }
 
