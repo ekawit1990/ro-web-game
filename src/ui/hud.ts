@@ -2,7 +2,7 @@ import {
   CLASSES, CLASS_KEYS, CardBonus, ELEMENTS, ELEMENT_KEYS, ENDOW_SEC, MONSTERS, elementLabel, elementMult, monsterElement, SPAWNS, ClassKey, EQUIP_TYPES, ITEMS, InvItem, JOB_CHANGE, MAX_JOB_LEVEL, MAX_LEVEL, REFINE, SERVICE_FEE, SHOP, SKILLS,
   START_CLASS, STAT_KEYS, STORAGE_SLOTS, StatKey, WEAPON_SHOP, canRefine, cardFits, expToNext, itemLabel, jobExpToNext, jobTown, outfitOf,
   refineBonus, refineChance, refineFee, refineMaterial, refineSafe, skillSp, skillsOf, statCost, statRefund,
-  VEND_MAX_PRICE, VEND_SKILL, npcBuyPrice, npcSellPrice, vendSlots, castTime, totalStats,
+  VEND_MAX_PRICE, VEND_SKILL, npcBuyPrice, npcSellPrice, vendSlots, castTime, skillCooldown, totalStats,
 } from '../data';
 import { MAP_IDS, THEMES, WARP_TOWNS, getMap, type GameMap, type Npc } from '../game/maps';
 import { ARENA_MAP, CASTLE_MAP, GUILD_COST, GUILD_MAX, PVP_DAMAGE, WAR_PRIZE, durationText, warScheduleText, type GuildView, type PvpInfo, type PvpScore } from '../game/pvp';
@@ -86,9 +86,9 @@ const pct = (r: number) => `${+(r * 100).toFixed(r < 0.01 ? 2 : r < 0.1 ? 1 : 0)
 const BONUS_LABEL: Record<keyof CardBonus, string> = {
   str: 'Str', agi: 'Agi', vit: 'Vit', int: 'Int', dex: 'Dex', luk: 'Luk', atk: 'Atk', matk: 'Matk', def: 'Def', mdef: 'Mdef',
   hit: 'Hit', flee: 'Flee', crit: 'Critical', aspd: 'Aspd', maxHp: 'MaxHP', maxSp: 'MaxSP', maxHpPct: 'MaxHP', maxSpPct: 'MaxSP',
-  atkPct: 'Atk', matkPct: 'Matk', pvpAtkPct: 'ตีผู้เล่น', pvpDefPct: 'ลดดาเมจจากผู้เล่น', lifestealPct: 'ดูดเลือด',
+  atkPct: 'Atk', matkPct: 'Matk', pvpAtkPct: 'ตีผู้เล่น', pvpDefPct: 'ลดดาเมจจากผู้เล่น', lifestealPct: 'ดูดเลือด', castPct: 'ลดเวลาร่าย', delayPct: 'ลดดีเลย์สกิล',
 };
-const PCT_BONUS = new Set(['aspd', 'maxHpPct', 'maxSpPct', 'atkPct', 'matkPct', 'pvpAtkPct', 'pvpDefPct', 'lifestealPct']);
+const PCT_BONUS = new Set(['aspd', 'maxHpPct', 'maxSpPct', 'atkPct', 'matkPct', 'pvpAtkPct', 'pvpDefPct', 'lifestealPct', 'castPct', 'delayPct']);
 /** "Agi +1 · Aspd +3%" */
 export const bonusText = (b: CardBonus) =>
   (Object.entries(b) as [keyof CardBonus, number][]).map(([k, v]) => `${BONUS_LABEL[k]} +${v}${PCT_BONUS.has(k) ? '%' : ''}`).join(' · ');
@@ -757,8 +757,10 @@ export class Hud implements WorldHooks {
     const lv = this.s.char.skills?.[id] ?? 0;
     const el = sk.power ? `<div class="muted">ธาตุ: ${sk.element ? elementLabel(sk.element) : 'ตามอาวุธ'}</div>` : '';
     const dex = totalStats(this.s.char, this.s.derived).dex;
+    const cut = this.s.derived.castCut ?? 0;
+    const ct = castTime(sk, dex, cut);
     const cast = sk.castMs
-      ? `<div class="muted">เวลาร่าย ${(castTime(sk, dex) / 1000).toFixed(1)} วิ (ปกติ ${(sk.castMs / 1000).toFixed(1)} วิ, DEX ${dex} ลดไป ${Math.round((1 - castTime(sk, dex) / sk.castMs) * 100)}%)</div>`
+      ? `<div class="muted">เวลาร่าย ${(ct / 1000).toFixed(1)} วิ (ปกติ ${(sk.castMs / 1000).toFixed(1)} วิ, DEX ${dex}${cut ? ` + การ์ด ${cut}%` : ''} ลดไป ${Math.round((1 - ct / sk.castMs) * 100)}%)</div>`
       : '';
     return `<b>${sk.icon} ${escapeHtml(sk.name)}</b> (Lv ${lv}/${sk.maxLevel})<div>${escapeHtml(sk.desc)}</div>${el}${cast}
       ${sk.cooldown ? `<div class="muted">คูลดาวน์ ${sk.cooldown >= 60000 ? `${+(sk.cooldown / 60000).toFixed(1)} นาที` : `${(sk.cooldown / 1000).toFixed(1)} วิ`}</div>` : ''}`;
@@ -990,7 +992,7 @@ export class Hud implements WorldHooks {
 
   /** The server confirmed a cast: show the cooldown on its hotkey. */
   skillCast(id: string) {
-    const cd = SKILLS[id]?.cooldown ?? 0;
+    const cd = SKILLS[id] ? skillCooldown(SKILLS[id], this.s.derived.delayCut) : 0;
     if (cd) this.cooldownEnds.set(id, performance.now() + cd);
   }
 

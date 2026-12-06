@@ -1,7 +1,7 @@
 import { potionPct, spPotionPct, AUTO_POTION_EVERY } from '../game/autoPrefs';
 import * as THREE from 'three';
 import type { Room } from '@colyseus/sdk';
-import { CLASSES, CROWD_MAX, ClassKey, ELEMENTS, ITEMS, monsterElement, MAX_LEVEL, MONSTERS, MONSTER_SKILLS, SKILLS, SPAWNS, canUseSkill, isBuffSkill, skillPower, skillSp, skillsOf, targetsGround, targetsMonster, targetsPlayer, outfitOf, vrmHatOf, WAVE_FALL_MS } from '../data';
+import { CLASSES, CROWD_MAX, ClassKey, ELEMENTS, ITEMS, monsterElement, MAX_LEVEL, MONSTERS, MONSTER_SKILLS, SKILLS, SPAWNS, canUseSkill, isBuffSkill, skillPower, skillSp, skillCooldown, skillsOf, targetsGround, targetsMonster, targetsPlayer, outfitOf, vrmHatOf, WAVE_FALL_MS } from '../data';
 import { findPath, GameMap, Npc, THEMES, isLava, walkable } from '../game/maps';
 import { Atmosphere } from './sky';
 import type { Session } from '../game/session';
@@ -1150,7 +1150,7 @@ export class World3D {
       return lv > 0 && canUseSkill(sk, cls) && (this.autoReady.get(id) ?? 0) <= t && s.sp >= skillSp(sk, lv);
     };
     const cast = (id: string, target?: string) => {
-      this.autoReady.set(id, t + Math.max(SKILLS[id].cooldown ?? 1000, 800));
+      this.autoReady.set(id, t + Math.max(skillCooldown(SKILLS[id], s.derived.delayCut, 1000), 800));
       // a ground skill (all DJ spells) wants the spot, not a target: send where the monster stands
       if (targetsGround(SKILLS[id]) && target && this.monsters.has(target)) {
         const mm = this.monsters.get(target)!;
@@ -1329,7 +1329,7 @@ export class World3D {
       this.skillFx(msg);
       if (msg.by === this.room.sessionId && SKILLS[msg.skill]) {
         this.castWait = 0;
-        this.autoReady.set(msg.skill, performance.now() + (SKILLS[msg.skill].cooldown ?? 1000));
+        this.autoReady.set(msg.skill, performance.now() + skillCooldown(SKILLS[msg.skill], this.session.derived.delayCut, 1000));
       }
     });
     on('buff', (msg: { skill: string; seconds: number }) => this.autoBuffs.set(msg.skill, performance.now() + msg.seconds * 1000));
@@ -1468,27 +1468,29 @@ export class World3D {
       const m = this.monsters.get(msg.m);
       const sk = MONSTER_SKILLS[msg.skill];
       if (!sk) return;
+      // a skill can borrow another one's effect (the 2026-12-06 MVPs use the reaper's and the tiger king's)
+      const fx = sk.fx ?? msg.skill;
       const meHit = msg.hits.some((h) => h.p === this.room.sessionId);
       const vol = this.vol(msg.x, msg.y, meHit);
-      const tiger = msg.skill.startsWith('tiger_');
-      const kind = msg.skill === 'scythe_sweep' ? 'sweep' : msg.skill === 'soul_chain' ? 'chain' : msg.skill === 'hellfire' ? 'fire' : 'judge';
-      const tkind = msg.skill === 'tiger_cleave' ? 'cleave' : msg.skill === 'tiger_pounce' ? 'pounce' : msg.skill === 'tiger_claws' ? 'claws' : 'roar';
+      const tiger = fx.startsWith('tiger_');
+      const kind = fx === 'scythe_sweep' ? 'sweep' : fx === 'soul_chain' ? 'chain' : fx === 'hellfire' ? 'fire' : 'judge';
+      const tkind = fx === 'tiger_cleave' ? 'cleave' : fx === 'tiger_pounce' ? 'pounce' : fx === 'tiger_claws' ? 'claws' : 'roar';
       const ctx = this.fxCtx(meHit, () => (tiger ? sfxTiger(tkind, vol) : sfxReaper(kind, vol)));
       if (m) {
         if (m.anim) m.anim.attack();
         else this.lunge(m.rig.root, 0, 0.01);
       }
-      if (msg.skill === 'tiger_cleave') tigerCleave(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'tiger_claws') clawStorm(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'tiger_roar') tigerRoar(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'tiger_pounce') {
+      if (fx === 'tiger_cleave') tigerCleave(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'tiger_claws') clawStorm(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'tiger_roar') tigerRoar(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'tiger_pounce') {
         const v = this.players.get(msg.hits[0]?.p ?? '');
         const to = v ? new THREE.Vector3(v.x, 0, v.y) : new THREE.Vector3(msg.x, 0, msg.y);
         tigerPounce(ctx, m ? new THREE.Vector3(m.x, 0, m.y) : to.clone(), to);
-      } else if (msg.skill === 'scythe_sweep') scytheSweep(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'hellfire') hellfire(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'judgement') judgement(ctx, msg.x, msg.y, sk.radius);
-      else if (msg.skill === 'soul_chain' && m) {
+      } else if (fx === 'scythe_sweep') scytheSweep(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'hellfire') hellfire(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'judgement') judgement(ctx, msg.x, msg.y, sk.radius);
+      else if (fx === 'soul_chain' && m) {
         const v = this.players.get(msg.hits[0]?.p ?? msg.pulled?.p ?? '');
         if (v) soulChain(ctx, () => new THREE.Vector3(m.x, 0, m.y), () => new THREE.Vector3(v.x, 0, v.y));
       }
@@ -1504,7 +1506,7 @@ export class World3D {
             this.flash(v.rig.root, 0xff3333);
             if (v === this.me) sfx('hurt');
           }
-        }, msg.skill === 'soul_chain' || msg.skill === 'tiger_pounce' ? 250 : 60 + i * 20);
+        }, fx === 'soul_chain' || fx === 'tiger_pounce' ? 250 : 60 + i * 20);
       });
       if (msg.pulled?.p === this.room.sessionId) this.hooks.toast(`ถูก${sk.name}ลากเข้าไปหาบอส!`, 'bad');
     });
