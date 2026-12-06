@@ -26,7 +26,8 @@ const clamp = (n: number) => Math.max(2, Math.min(5, Math.round(n)));
 function modelOf(o: House) {
   const face = o.face ?? 0;
   const [L, D] = face % 2 ? [o.h, o.w] : [o.w, o.h];
-  return { name: `town/magic_${clamp(L)}x${clamp(D)}x${o.floors > 1 ? 2 : 1}`, rot: [0, Math.PI / 2, Math.PI, -Math.PI / 2][face] };
+  // lots wider than the biggest model (5) stretch it to fit
+  return { name: `town/magic_${clamp(L)}x${clamp(D)}x${o.floors > 1 ? 2 : 1}`, rot: [0, Math.PI / 2, Math.PI, -Math.PI / 2][face], fit: new THREE.Vector3(L / clamp(L), 1, D / clamp(D)) };
 }
 
 /** True if this house gets a turret (the same draw as magic.ts makes). */
@@ -45,7 +46,7 @@ export async function buildBlenderHouses(houses: House[], colours: (o: House) =>
     models.set(n, m);
   }
   const stone = new Pile(), glass = new Pile();
-  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+  const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const place = (model: THREE.Object3D, at: THREE.Matrix4, cols: Record<string, THREE.ColorRepresentation>) => {
     model.updateMatrixWorld(true);
     model.traverse((c) => {
@@ -57,9 +58,9 @@ export async function buildBlenderHouses(houses: House[], colours: (o: House) =>
     });
   };
   for (const o of houses) {
-    const { name, rot } = modelOf(o);
+    const { name, rot, fit } = modelOf(o);
     const cols = colours(o);
-    mtx.compose(new THREE.Vector3(o.x + o.w / 2, 0, o.y + o.h / 2), q.setFromAxisAngle(up, rot), one);
+    mtx.compose(new THREE.Vector3(o.x + o.w / 2, 0, o.y + o.h / 2), q.setFromAxisAngle(up, rot), fit);
     place(models.get(name)!, mtx, cols);
     if (hasTurret(o)) place(models.get(`town/magic_turret_${o.floors > 1 ? 2 : 1}`)!, mtx.clone().makeTranslation(o.x + 0.35, 0, o.y + 0.35), cols);
   }
