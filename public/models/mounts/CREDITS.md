@@ -12,3 +12,12 @@ Changes for the game (`tools/blender/build_mounts.py`): the front and rear wheel
 mesh so they can spin, 1.5-2.7 million triangles simplified to about 19,000, the colours baked onto one new
 1024 px texture (the normal and metal/roughness maps dropped: the game uses toon shading), anchor points for
 the rider (Seat, GripL, GripR, Foot) added, scaled to 1.5 tiles long and gzipped.
+
+Added 2026-12-06 (MVP boss drops, same licence and credit, same treatment by build_mounts.py, 1.5-1.8 tiles long):
+- vespa_beige.glb.gz: "Beige Vespa GT Scooter"
+- vespa_gold.glb.gz: "Golden Vespa"
+- vespa_pastel.glb.gz: "Pastel blue Vespa scooter"
+- moto_street.glb.gz: "moto"
+- superbike_real.glb.gz: "Realistic Superbike"
+- superbike_style.glb.gz: "Stylized Superbike"
+- superbike_fury.glb.gz: "Red Fury"
