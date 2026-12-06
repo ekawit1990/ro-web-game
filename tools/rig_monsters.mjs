@@ -97,12 +97,18 @@ export const RIGS = {
   MB_metal_lord: { type: 'biped', attack: 'none', crotch: 0.1, shoulder: 0.33, torso: 0.13, handLow: 0.02, armTop: 0.31, neck: 0.31 }, // tiki mask with claws
   // bugs: legs found around the body outline (see measureBug); claws = how many of the front legs are claws / arms
   ML011: { type: 'bug', kind: 'spider', legs: 4, legTop: 0.7, head: 0.2, tail: [[0.5, 0.0]], body: [[0.34, 0.06], [0.28, 0.1], [0.05, 0.11], [0.0, 0.17], [-0.1, 0.23], [-0.35, 0.24], [-0.5, 0.15]] }, // amethyst spider
-  ML021: { type: 'bug', kind: 'spider', legs: 3, bend: 0, lift: 0.24, under: [0.45, 0.1], legTop: 0.6, head: 0.38, tail: [], body: [[0.55, 0.03], [0.45, 0.12], [0.3, 0.2], [0.1, 0.25], [-0.1, 0.24], [-0.2, 0.2], [-0.3, 0.15], [-0.45, 0.08], [-0.55, 0.02]] }, // red-shelled spider
+  ML021: { type: 'bug', kind: 'spider', legs: 3, wholePieces: true, bend: 0, stride: 0.5, lift: 0.45, under: [0.6, 0.12], legTop: 0.6, head: 0.38, tail: [], body: [[0.55, 0.03], [0.45, 0.12], [0.3, 0.2], [0.1, 0.25], [-0.1, 0.24], [-0.2, 0.2], [-0.3, 0.15], [-0.45, 0.08], [-0.55, 0.02]] }, // red-shelled spider
   ML046: { type: 'bug', kind: 'spider', legs: 3, legTop: 1.1, head: 0.3, tail: [[0.65, -0.12]], body: [[0.5, 0.03], [0.35, 0.07], [0.1, 0.1], [-0.1, 0.07], [-0.55, 0.03]] }, // blade spider
   ML022: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.27, legTop: 0.42, head: 0.3, body: [[0.52, 0.05], [0.42, 0.14], [0.3, 0.15], [0.0, 0.17], [-0.25, 0.14], [-0.8, 0.1]], tail: [[0.25, -0.25], [0.3, -0.52], [0.55, -0.7], [0.92, -0.55]], tailTip: [0.87, -0.2], isTail: (u, v, w) => w < -0.25 || v > 0.45 }, // purple scorpion
   ML070: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.26, legTop: 0.45, head: 0.3, body: [[0.45, 0.05], [0.38, 0.15], [0.25, 0.18], [0.0, 0.19], [-0.3, 0.18], [-0.45, 0.14], [-0.85, 0.12]], tail: [[0.3, -0.35], [0.33, -0.6], [0.62, -0.74], [0.95, -0.55]], tailTip: [0.72, -0.3], isTail: (u, v, w) => w < -0.32 || v > 0.45 }, // fire scorpion
   ML071: { type: 'bug', kind: 'scorpion', legs: 5, claws: 1, clawW: 0.27, legTop: 0.5, head: 0.35, body: [[0.5, 0.05], [0.42, 0.14], [0.3, 0.17], [0.0, 0.18], [-0.3, 0.16], [-0.95, 0.1]], tail: [[0.35, -0.33], [0.4, -0.66], [0.67, -0.88], [0.9, -0.6]], tailTip: [0.83, -0.2], isTail: (u, v, w) => w < -0.31 || v > 0.55 }, // dark scorpion
   ML013: { type: 'bug', kind: 'mantis', legs: 3, claws: 1, clawW: 0.1, legTop: 0.8, headV: 0.8, tail: [[0.5, -0.05], [0.3, -0.28]], body: [[0.32, 0.0], [0.28, 0.06], [0.15, 0.1], [0.0, 0.1], [-0.1, 0.12], [-0.45, 0.1]], isTail: (u, v, w) => w < -0.05 }, // emerald mantis
+  ML010: { type: 'bug', kind: 'beetle', legs: 2, stride: 0.4, lift: 0.4, legTop: 0.65, head: 0.5, under: [0.2, 0.1], tail: [], body: [[0.85, 0.1], [0.75, 0.3], [0.5, 0.29], [0.0, 0.29], [-0.4, 0.22], [-0.6, 0.1], [-0.85, 0.02]] }, // golden beetle, big fists
+  ML014: { type: 'bug', kind: 'beetle', legs: 3, legTop: 0.6, head: 0.7, body: [[1.0, 0.12], [0.6, 0.18], [0.0, 0.18], [-1.0, 0.15]], tail: [[0.55, -0.05], [0.4, -0.45], [0.3, -0.8]], isTail: (u, v, w) => w < -0.02 }, // digging beetle (a long larva)
+  ML019: { type: 'bug', kind: 'scorpion', legs: 4, claws: 1, clawW: 0.5, legTop: 0.75, head: 0.75, body: [[1.0, 0.06], [0.5, 0.09], [0.0, 0.09], [-1.0, 0.06]], tail: [[0.45, 0.0], [0.35, -0.4], [0.3, -0.8]], isTail: (u, v, w) => w < -0.05 }, // sand crawler with pincers
+  // no legs: a fish tail that sways (tailSway radians), tentacles that wave (kind octopus)
+  ML067: { type: 'bug', kind: 'mermaid', legs: 0, hub: 0.05, hipV: 0.4, headV: 0.62, tailSway: 0.35, legTop: -1, body: [[1, 1]], tail: [[0.33, 0.1], [0.15, 0.05], [0.07, -0.1]], tailTip: [0.25, -0.28], isTail: (u, v, w) => v < 0.32 }, // mermaid
+  ML068: { type: 'bug', kind: 'octopus', legs: 4, legTop: 0.45, head: 0.9, tail: [], under: [0.45, 0.14], body: [[0.3, 0.12], [0.15, 0.2], [0.0, 0.22], [-0.15, 0.2], [-0.3, 0.1]] }, // octopus pirate
   ML005: { type: 'quad', belly: 0.16, front: 0.38, back: -0.2, legU: 0.18, neck: 0.28, tail: -0.48 }, // calico cat
   ML015: { type: 'quad', belly: 0.33, front: 0.45, back: -0.3, legU: 0.2, neck: 0.42, tail: -0.45 }, // wolf
   ML026: { type: 'quad', belly: 0.35, front: 0.38, back: -0.32, legU: 0.18, neck: 0.42, tail: -0.5 }, // grey wolf
@@ -627,23 +633,45 @@ function measureBug(N, I, o) {
         for (let q = 0; q < cp.length; q++) for (const [y] of adj[cp[q]]) if (sideOk(y) && !seen[y]) { seen[y] = 1; cp.push(y); }
         comps.push(cp);
       }
+      if (o.wholePieces) {
+        // legs modelled as separate sticks: the n biggest pieces are the legs, front to back by angle; every other
+        // piece hangs off the leg piece nearest to it
+        const big = [...comps].sort((x, y) => y.length - x.length).slice(0, n);
+        const angOf = (cp) => { const c = avg(cp.map((v) => [N[3 * v], N[3 * v + 1], N[3 * v + 2]])); return ang(c[0], c[2]); };
+        big.sort((x, y) => angOf(x) - angOf(y));
+        big.forEach((cp, j) => { for (const v of cp) legOf[v] = j; });
+        for (const cp of comps) if (!big.includes(cp)) {
+          let bd = 9, bj = 0;
+          big.forEach((bc, j) => {
+            for (let z = 0; z < cp.length; z += Math.max(1, Math.floor(cp.length / 30))) for (let q = 0; q < bc.length; q += 3) {
+              const d = Math.hypot(N[3 * bc[q]] - N[3 * cp[z]], N[3 * bc[q] + 1] - N[3 * cp[z] + 1], N[3 * bc[q] + 2] - N[3 * cp[z] + 2]);
+              if (d < bd) { bd = d; bj = j; }
+            }
+          });
+          for (const v of cp) legOf[v] = bj;
+        }
+      }
       const tot = new Map();
       for (const p of all) tot.set(legOf[p[4]], (tot.get(legOf[p[4]]) ?? 0) + 1);
       for (const cp of comps) {
         const h = new Map();
         for (const v of cp) h.set(legOf[v], (h.get(legOf[v]) ?? 0) + 1);
         const [best] = [...h.entries()].sort((a2, b2) => b2[1] - a2[1])[0];
+        if (process.env.BUGDBG && cp.length > 50) console.log(S, 'comp', cp.length, JSON.stringify(Object.fromEntries(h)));
         // (a label with most of its vertices here is a leg of its own, fused to this one: it stays)
         for (const v of cp) if (legOf[v] !== best && h.get(legOf[v]) < 0.5 * tot.get(legOf[v])) legOf[v] = best;
       }
       // (a piece that never touches the body, a foot or a shin modelled on its own, hangs off the piece nearest to it;
       // pieces are taken nearest the body first, so a chain of them follows its leg out)
       const avgLeg = all.length / Math.max(1, n);
-      const loose = comps.filter((cp) => cp.length < avgLeg * 0.2 || !cp.some((v) => touchesBody[v]));
       const minE = (cp) => Math.min(...cp.map((v) => edge(N[3 * v], N[3 * v + 1], N[3 * v + 2])));
+      const loose = o.wholePieces ? [] : comps.filter((cp) => cp.length < avgLeg * 0.2 || (cp.length < avgLeg * 0.5 && !cp.some((v) => touchesBody[v])));
       loose.sort((x, y) => minE(x) - minE(y));
+      // (only joined to pieces that are anchored to the body, or ones already joined: never all onto one leg)
       const pending = new Set(loose.flat());
-      for (const cp of loose) {
+      if (process.env.BUGDBG) console.log(S, 'pieces', comps.map((cp) => `${cp.length}:${minE(cp).toFixed(2)}:${legOf[cp[0]]}`).join(' '));
+      if (process.env.BUGDBG) console.log(S, 'comps', comps.length, 'loose', loose.length, 'touching', comps.filter((cp) => cp.some((v) => touchesBody[v])).map((cp) => cp.length).join(','));
+      if (loose.length < comps.length) for (const cp of loose) {
         for (const v of cp) pending.delete(v);
         const inC = new Set(cp);
         const c0 = cp[0];
@@ -660,7 +688,7 @@ function measureBug(N, I, o) {
     }
     // a leg that curves into its neighbour's angle leaves an island of the wrong label: an island much smaller than
     // its leg takes the label of the leg it touches most
-    for (let pass = 0; pass < 3; pass++) {
+    for (let pass = 0; pass < (o.wholePieces ? 0 : 3); pass++) {
       const seen = new Uint8Array(nv);
       const isls = [];
       for (const p of all) {
@@ -809,6 +837,22 @@ function bugClips(m, o) {
       clips.Death[lo] = [[0, bendQ(l, 0)], [1.0, bendQ(l, -0.9)]];
       return;
     }
+    if (kind === 'octopus') {
+      // tentacles: each waves on its own beat, curling at the tip, faster and wider while it moves
+      const ph = j * 1.7 + (S === 'L' ? 0.9 : 0);
+      const wave = (sp, amp) => (a) => pose(S, l, Math.cos(a * sp + ph) * amp * 0.6, Math.sin(a * sp + ph) * amp);
+      const curl = (sp, amp) => (a) => bendQ(l, Math.sin(a * sp + ph + 1.2) * amp);
+      clips.Idle[up] = loop(2.4, 32, wave(2, 0.22));
+      clips.Idle[lo] = loop(2.4, 32, curl(2, 0.45));
+      clips.Walk[up] = loop(T * 2, 32, wave(2, 0.35));
+      clips.Walk[lo] = loop(T * 2, 32, curl(2, 0.6));
+      clips.Punch[up] = [[0, pose(S, l, 0, 0)], [0.22, pose(S, l, -0.1, 0.5)], [0.38, pose(S, l, 0.3, -0.2)], [0.9, pose(S, l, 0, 0)]];
+      clips.Punch[lo] = [[0, bendQ(l, 0)], [0.22, bendQ(l, 0.6)], [0.38, bendQ(l, -0.3)], [0.9, bendQ(l, 0)]];
+      clips.HitReact[up] = [[0, pose(S, l, 0, 0)], [0.1, pose(S, l, 0, 0.3)], [0.4, pose(S, l, 0, 0)]];
+      clips.Death[up] = [[0, pose(S, l, 0, 0)], [1.0, pose(S, l, 0, -0.3)]];
+      clips.Death[lo] = [[0, bendQ(l, 0)], [1.0, bendQ(l, 0.8)]];
+      return;
+    }
     // walking legs: alternate groups (front right with the second left...), each swings forward with its tip lifted,
     // then pushes back planted
     const ph = ((j + (S === 'L' ? 1 : 0)) % 2) * Math.PI;
@@ -837,6 +881,18 @@ function bugClips(m, o) {
   clips.Walk.Head = loop(T, steps, (a) => Y(0.05 * Math.sin(a)));
   m.tail.forEach((_, i) => {
     const n = `Tail${i}`;
+    if (o.tailSway) {
+      // a fish tail: each joint swings side to side about the axis across its own length, the wave running down it
+      const p0 = m.tail[i], p1 = m.tail[i + 1] ?? o.tailTip ?? [p0[0], p0[1] - 0.2];
+      const dv = p1[0] - p0[0], dw = p1[1] - p0[1], dl = Math.hypot(dv, dw) || 1;
+      const k = [0, -dw / dl, dv / dl];
+      clips.Idle[n] = loop(2.4, 32, (a) => qAx(k, o.tailSway * 0.6 * Math.sin(a * 2 - i * 0.9)));
+      clips.Walk[n] = loop(T * 2, 32, (a) => qAx(k, o.tailSway * Math.sin(a * 2 - i * 0.9)));
+      clips.HitReact[n] = [[0, X(0)], [0.1, qAx(k, 0.3)], [0.4, X(0)]];
+      clips.Punch[n] = [[0, X(0)], [0.22, qAx(k, -0.4)], [0.38, qAx(k, 0.5)], [0.9, X(0)]];
+      clips.Death[n] = [[0, X(0)], [1.0, qAx(k, 0.3)]];
+      return;
+    }
     const sc = kind === 'scorpion' ? 1 : 0.6;
     clips.Idle[n] = loop(2.4, steps, (a) => qMul(Y(0.05 * sc * Math.sin(a - i * 0.6)), X(0.04 * sc * Math.sin(a * 2 - i * 0.5))));
     clips.Walk[n] = loop(T, steps, (a) => qMul(Y(0.07 * sc * Math.sin(a - i * 0.8)), X(0.03 * Math.sin(a * 2 - i))));
