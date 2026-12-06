@@ -35,6 +35,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { updateHouseFade } from './houseFade';
 
 /** Classes with their own attack moves in vrm.ts (the hit lands when the blow does). */
 const MOVE_CLASSES = new Set<ClassKey>(['drummer', 'guitarist', 'bassist', 'singer']);
@@ -1654,7 +1655,7 @@ export class World3D {
       const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw);
       for (let s = 1.2; s < d; s += 0.5) {
         const x = Math.floor(this.me.x + sx * Math.cos(pitch) * s), y = Math.floor(this.me.y + sz * Math.cos(pitch) * s);
-        if (lookY + Math.sin(pitch) * s < 5 && this.map.blocked[y]?.[x] && !(this.treeTiles ??= new Set(this.map.objects.filter((o) => o.kind === 'tree').map((o) => Math.floor(o.y) * 4096 + Math.floor(o.x)))).has(y * 4096 + x)) {
+        if (lookY + Math.sin(pitch) * s < 8 && this.map.blocked[y]?.[x] && !(this.treeTiles ??= new Set(this.map.objects.filter((o) => o.kind === 'tree').map((o) => Math.floor(o.y) * 4096 + Math.floor(o.x)))).has(y * 4096 + x)) {
           free = Math.max(MIN_ZOOM, s - 0.6);
           break;
         }
@@ -1674,6 +1675,8 @@ export class World3D {
       this.camTarget.z + Math.cos(this.yaw) * Math.cos(pitch) * cd,
     );
     this.camera.lookAt(this.camTarget);
+    this.camera.updateMatrixWorld();
+    updateHouseFade(this.camera, renderer!, this.me.x, this.me.y);
     if (this.shakeT > 0) {
       this.shakeT = Math.max(0, this.shakeT - dt);
       const k = this.shakeAmp * (this.shakeT / 0.35);

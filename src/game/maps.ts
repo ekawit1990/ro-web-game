@@ -294,9 +294,10 @@ function buildTown(): GameMap {
       if (face < 0) continue;
       const far = Math.max(Math.abs(x - C), Math.abs(y - C)) > 26; // outer blocks get the bigger houses
       for (let k = 0; k < 4; k++) {
-        const len = 4 + Math.floor(rnd() * (far ? 4 : 3)) - k; // along the street
-        const dep = 4 + Math.floor(rnd() * 3) - (k >> 1); // back from it
-        if (len < 3 || dep < 3) break;
+        // 2026-12-06: houses at life size next to a 1.55-tile character (were 3-7 tiles, door lower than a head)
+        const len = 6 + Math.floor(rnd() * (far ? 4 : 3)) - k; // along the street
+        const dep = 6 + Math.floor(rnd() * 3) - (k >> 1); // back from it
+        if (len < 5 || dep < 5) break;
         const [bx, by, bw, bh] = face === 0 ? [x, y - dep + 1, len, dep] : face === 2 ? [x, y, len, dep] : face === 1 ? [x - dep + 1, y, dep, len] : [x, y, dep, len];
         if (!fits(bx, by, bw, bh)) continue;
         put({ kind: 'building', x: bx, y: by, w: bw, h: bh, wall: Math.floor(rnd() * 3), roof: Math.floor(rnd() * 3), floors: 1 + Math.floor(rnd() * 2), face }, bw, bh);
@@ -450,9 +451,9 @@ function buildDesert(): GameMap {
       const face = [[0, 1], [1, 0], [0, -1], [-1, 0]].findIndex(([dx, dy]) => zone[y + dy]?.[x + dx] === Z.Street);
       if (face < 0) continue;
       for (let k = 0; k < 3; k++) {
-        const len = 3 + Math.floor(rnd() * 3) - k;
-        const dep = 3 + Math.floor(rnd() * 2) - (k >> 1);
-        if (len < 2 || dep < 2) break;
+        const len = 5 + Math.floor(rnd() * 3) - k; // life size (2026-12-06; were 2-5 tiles)
+        const dep = 4 + Math.floor(rnd() * 2) - (k >> 1);
+        if (len < 4 || dep < 3) break;
         const [bx, by, bw, bh] = face === 0 ? [x, y - dep + 1, len, dep] : face === 2 ? [x, y, len, dep] : face === 1 ? [x - dep + 1, y, dep, len] : [x, y, dep, len];
         if (!fits(bx, by, bw, bh)) continue;
         put({ kind: 'building', x: bx, y: by, w: bw, h: bh, wall: Math.floor(rnd() * 3), roof: Math.floor(rnd() * 3), floors: 1 + (rnd() < 0.3 ? 1 : 0), face, style: 'desert' }, bw, bh);
@@ -596,9 +597,9 @@ function buildMagic(): GameMap {
       const face = [[0, 1], [1, 0], [0, -1], [-1, 0]].findIndex(([dx, dy]) => zone[y + dy]?.[x + dx] === Z.Street);
       if (face < 0) continue;
       for (let k = 0; k < 3; k++) {
-        const len = 3 + Math.floor(rnd() * 3) - k;
-        const dep = 3 + Math.floor(rnd() * 2) - (k >> 1);
-        if (len < 2 || dep < 2) break;
+        const len = 5 + Math.floor(rnd() * 3) - k; // life size (2026-12-06; were 2-5 tiles)
+        const dep = 4 + Math.floor(rnd() * 2) - (k >> 1);
+        if (len < 4 || dep < 3) break;
         const [bx, by, bw, bh] = face === 0 ? [x, y - dep + 1, len, dep] : face === 2 ? [x, y, len, dep] : face === 1 ? [x - dep + 1, y, dep, len] : [x, y, dep, len];
         if (!fits(bx, by, bw, bh)) continue;
         put({ kind: 'building', x: bx, y: by, w: bw, h: bh, wall: Math.floor(rnd() * 3), roof: Math.floor(rnd() * 3), floors: 1 + (rnd() < 0.45 ? 1 : 0), face, style: 'magic' }, bw, bh);

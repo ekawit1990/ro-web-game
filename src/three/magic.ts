@@ -4,6 +4,8 @@ import { Pile, rngFor } from './ruins';
 import { canvasTexture, sparkTexture } from './toon';
 import { buildBlenderHouses, houseColours, landmark } from './magicHouses';
 import { PHONE } from './device';
+import { HOUSE_TALL } from './townScale';
+import { fadeable } from './houseFade';
 
 /**
  * Code-built scenery for เมืองคีย์มนตรา (the keyboardists' city of magic) and อเวจี (the abyss):
@@ -297,12 +299,15 @@ export function buildMagicProps(map: GameMap): THREE.Group | null {
     const hp = new Pile();
     for (const o of houses) house(hp, rngFor(Math.floor(o.x) * 7919 + Math.floor(o.y) * 104729 + 29), o);
     const code = hp.mesh(new THREE.MeshToonMaterial({ vertexColors: true }))!;
-    g.add(code);
+    const hg = new THREE.Group(); // life-size storeys (townScale.ts)
+    hg.scale.y = HOUSE_TALL;
+    g.add(hg);
+    hg.add(fadeable(code));
     // ~1.5k triangles a house x 230 houses: desktop only, phones keep the light code houses (GPU memory, see device.ts)
     if (!PHONE) void buildBlenderHouses(houses, (o) => houseColours(WALL[o.wall % WALL.length], ROOF[o.roof % ROOF.length], TRIM)).then((b) => {
       if (!b || !code.parent) return;
-      g.add(b);
-      g.remove(code);
+      hg.add(fadeable(b));
+      hg.remove(code);
       code.geometry.dispose();
     });
   }

@@ -30,7 +30,8 @@ export async function buildBlenderDesert(houses: House[]) {
     const [L, D] = face % 2 ? [o.h, o.w] : [o.w, o.h];
     const name = `town/desert_${clamp(L)}x${clamp(D)}x${o.floors > 1 ? 2 : 1}`;
     names.add(name);
-    return { o, name, rot: [0, Math.PI / 2, Math.PI, -Math.PI / 2][face] };
+    // lots wider than the biggest model (5) stretch it to fit
+    return { o, name, rot: [0, Math.PI / 2, Math.PI, -Math.PI / 2][face], fit: new THREE.Vector3(L / clamp(L), 1, D / clamp(D)) };
   });
   const models = new Map<string, THREE.Object3D>();
   for (const [n, m] of await Promise.all([...names].map(async (n) => [n, await loadBlenderModel(n)] as const))) {
@@ -59,10 +60,10 @@ export async function buildBlenderDesert(houses: House[]) {
     });
   };
   const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  for (const { o, name, rot } of plan) {
+  for (const { o, name, rot, fit } of plan) {
     const cols = colours(o);
     const cx = o.x + o.w / 2, cz = o.y + o.h / 2;
-    add(models.get(name)!, mtx.compose(new THREE.Vector3(cx, 0, cz), q.setFromAxisAngle(up, rot), new THREE.Vector3(1, 1, 1)), cols);
+    add(models.get(name)!, mtx.compose(new THREE.Vector3(cx, 0, cz), q.setFromAxisAngle(up, rot), fit), cols);
     // roof extras, as desert.ts draws them: a little dome, or a room on a one-storey roof
     const w = o.w - 0.12, d = o.h - 0.12, H = 1.25 + o.floors * 0.85;
     const kind = o.roof % 3;
