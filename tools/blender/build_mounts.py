@@ -35,6 +35,15 @@ MOUNTS = {
     'scooter_silver': dict(file='Meshy_AI_Silver_Sprint_Scooter_1118051546_texture.glb', front=(-0.73, -0.40), rear=(0.64, -0.40), half=0.1),
     'scooter_red': dict(file='Meshy_AI_Red_Scooter_1118052302_texture.glb', front=(-0.69, -0.35), rear=(0.61, -0.31), half=0.09, hip=0.74),
     'scooter_retro': dict(file='Meshy_AI_Blue_and_Yellow_Retro_1118051643_texture.glb', front=(-0.72, -0.40), rear=(0.62, -0.40), half=0.09),
+    # 2026-12-06 (รถ.zip): MVP-boss drops. Sport bikes have clip-on bars at seat height (bar = grip z range from the
+    # seat) and foot pegs instead of a floor (foot = (x, z)); they are longer (length, tiles).
+    'vespa_beige': dict(file='Meshy_AI_Beige_Vespa_GT_Scoote_1118151426_texture.glb', front=(-0.76, -0.39), rear=(0.57, -0.38), half=0.08),
+    'vespa_gold': dict(file='Meshy_AI_Golden_Vespa_1118151807_texture.glb', front=(-0.76, -0.44), rear=(0.62, -0.43), half=0.09),
+    'vespa_pastel': dict(file='Meshy_AI_Pastel_blue_Vespa_sco_1120065159_texture.glb', front=(-0.74, -0.44), rear=(0.55, -0.46), half=0.09),
+    'moto_street': dict(file='Meshy_AI_moto_1118151535_texture.glb', front=(-0.70, -0.25), rear=(0.605, -0.23), half=0.1, hip=0.6, length=1.8, bar=(-0.05, 0.25), foot=(0.12, -0.18)),
+    'superbike_real': dict(file='Meshy_AI_Realistic_Superbike_1121081646_texture.glb', front=(-0.71, -0.22), rear=(0.605, -0.22), half=0.1, hip=0.62, length=1.8, bar=(-0.12, 0.12), foot=(0.15, -0.15)),
+    'superbike_style': dict(file='Meshy_AI_Stylized_Superbike_1118151623_texture.glb', front=(-0.70, -0.26), rear=(0.63, -0.25), half=0.1, hip=0.62, length=1.8, bar=(-0.12, 0.12), foot=(0.15, -0.18)),
+    'superbike_fury': dict(file='Meshy_AI_Red_Fury_1120065518_texture.glb', front=(-0.70, -0.25), rear=(0.63, -0.25), half=0.1, hip=0.62, length=1.8, bar=(-0.12, 0.12), foot=(0.15, -0.18)),
 }
 LENGTH = 1.5  # game length (tiles); characters are 1.55 tall
 TRIS_BODY = 12000
@@ -51,10 +60,12 @@ def world_coords(o):
     return co @ M[:3, :3].T + M[:3, 3]
 
 
-def fit_wheel(co, guess, half):
-    """Circle through the outer edge of a tyre, seen from the side (x, z)."""
+def fit_wheel(co, guess, half, r0=0.24):
+    """Circle through the outer edge of a tyre, seen from the side (x, z). r0 = the radius the guess implies (the
+    tyre touches the ground); a fit that wanders off it (onto a fairing or an engine) falls back to the guess."""
+    gx, gz = guess
     cx, cz = guess
-    r = 0.24
+    r = r0
     side = np.abs(co[:, 1]) < half * 0.6
     for _ in range(4):
         dx, dz = co[:, 0] - cx, co[:, 2] - cz
@@ -77,6 +88,8 @@ def fit_wheel(co, guess, half):
         D, E, F = np.linalg.lstsq(A, b, rcond=None)[0]
         cx, cz = -D / 2, -E / 2
         r = math.sqrt(max(1e-6, cx * cx + cz * cz - F))
+        if abs(r - r0) > 0.2 * r0 or math.hypot(cx - gx, cz - gz) > 0.06:
+            return gx, gz, r0
     return cx, cz, r
 
 
@@ -208,7 +221,7 @@ def build(name, cfg, src_dir, preview_dir):
 
     wheels = {}
     for key, guess in (('WheelF', cfg['front']), ('WheelR', cfg['rear'])):
-        cx, cz, r = fit_wheel(co, guess, cfg['half'])
+        cx, cz, r = fit_wheel(co, guess, cfg['half'], guess[1] - float(co[:, 2].min()))
         wheels[key] = (cx, cz, r)
         print(f'[mount] {name} {key}: centre x{cx:.3f} z{cz:.3f} r{r:.3f}')
 
@@ -220,7 +233,8 @@ def build(name, cfg, src_dir, preview_dir):
     seat = (np.abs(x - hip_x) < 0.06) & (np.abs(y) < 0.1)
     seat_z = float(np.percentile(z[seat], 98))
     # grips: the outermost points of the bar, below the mirrors
-    bar = (x < front_x + span * 0.45) & (x > front_x + span * 0.05) & (z > seat_z + 0.12) & (z < seat_z + 0.34)
+    blo, bhi = cfg.get('bar', (0.12, 0.34))
+    bar = (x < front_x + span * 0.45) & (x > front_x + span * 0.05) & (z > seat_z + blo) & (z < seat_z + bhi)
     ys = np.abs(y[bar])
     tip = bar.copy()
     tip[bar] = ys > np.percentile(ys, 99.0)
@@ -228,6 +242,9 @@ def build(name, cfg, src_dir, preview_dir):
     grip_y = float(np.abs(y[tip]).mean()) - 0.05
     fl = (x > front_x + span * 0.3) & (x < front_x + span * 0.5) & (np.abs(y) < 0.12) & (z < seat_z - 0.15) & (z > wheels['WheelF'][1] - 0.1)
     foot_z = float(np.percentile(z[fl], 60)) if fl.any() else wheels['WheelF'][1] + 0.14
+    foot_x = front_x + span * 0.4
+    if 'foot' in cfg:
+        foot_x, foot_z = cfg['foot']
     print(f'[mount] {name} seat z{seat_z:.3f} at x{hip_x:.3f}; grips x{grip_x:.3f} y±{grip_y:.3f} z{grip_z:.3f}; floor z{foot_z:.3f}')
 
     # cut the wheels out
@@ -251,12 +268,12 @@ def build(name, cfg, src_dir, preview_dir):
     empty('Seat', (hip_x, 0, seat_z))
     empty('GripL', (grip_x, -grip_y, grip_z))
     empty('GripR', (grip_x, grip_y, grip_z))
-    empty('Foot', (front_x + span * 0.4, 0, foot_z))
+    empty('Foot', (foot_x, 0, foot_z))
 
     # into the game frame: front to -Y, LENGTH long, wheels on the ground, centred between the axles
     ground = min(cz - r for cx, cz, r in wheels.values())
     mid = (front_x + rear_x) / 2
-    s = LENGTH / (float(x.max() - x.min()))
+    s = cfg.get('length', LENGTH) / (float(x.max() - x.min()))
     T = Matrix.Scale(s, 4) @ Matrix.Rotation(math.radians(90), 4, 'Z') @ Matrix.Translation((-mid, 0, -ground))
     bpy.context.view_layer.update()
     for o in list(bpy.context.scene.objects):

@@ -54,6 +54,7 @@ export const RIGS = {
   ML018: { type: 'biped', attack: 'bow', crotch: 0.25, shoulder: 0.71, torso: 0.15, handLow: 0.35, neck: 0.74, weaponSide: 'R', weapons: [{ side: 'R', box: [-0.36, -0.17, 0.27, 0.68] }, { side: 'R', box: [-0.36, 0.0, 0.27, 0.68, 0.08, 0.45] }] }, // goblin archer
   ML025: { type: 'biped', attack: 'staff', crotch: 0.2, robe: true, shoulder: 0.68, torso: 0.19, handLow: 0.45, neck: 0.68, weapons: [{ side: 'R', box: [-0.46, -0.21, 0.0, 0.84] }] }, // goblin poison brewer
   ML027: { type: 'biped', attack: 'melee', crotch: 0.42, shoulder: 0.78, torso: 0.12, handLow: 0.46, neck: 0.86, weapons: [{ side: 'R', box: [-0.4, -0.13, 0.03, 0.42] }, { side: 'R', box: [-0.26, -0.1, 0.42, 0.56] }, { side: 'R', box: [-0.15, 0.0, 0.56, 0.72, -0.5, -0.1] }, { side: 'L', box: [0.06, 0.4, 0.24, 0.78, 0.03, 0.5] }] }, // skeleton, axe + shield
+  ML023: { type: 'biped', attack: 'melee', crotch: 0.22, shoulder: 0.63, torso: 0.15, handLow: 0.32, neck: 0.75, weaponSide: 'R', weapons: [{ side: 'R', box: [-0.42, -0.14, 0.33, 0.84, 0.05, 0.6] }] }, // goblin with a curved blade (2026-12-06)
   ML028: { type: 'biped', attack: 'none', crotch: 0.3, shoulder: 0.8, torso: 0.26, handLow: 0.28, neck: 0.88 }, // rock golem
   ML029: { type: 'biped', attack: 'none', crotch: 0.28, shoulder: 0.54, torso: 0.09, handLow: 0.2, armTop: 0.58, neck: 0.62 }, // tree spirit
   ML031: { type: 'biped', attack: 'none', crotch: 0.36, shoulder: 0.78, handLow: 0.41, neck: 0.84 }, // mummy knight
