@@ -374,8 +374,9 @@ export function leanToCamera(body: THREE.Object3D, toCam: number) {
 /** Height of a player's character (world units), see HEIGHT in vrm.ts. */
 const HERO_H = 1.55;
 
-/** How much bigger mini-bosses and MVP bosses are drawn than their size would make them. */
-const BOSS_GROW = 1.5;
+/** How much bigger mini-bosses and MVP bosses are drawn than their size would make them
+ *  (1.5 on 2026-12-06, then 30% smaller on 2026-12-07: 1.5 x 0.7). */
+const BOSS_GROW = 1.05;
 
 /**
  * How much the model is scaled. A Meshy monster (one with `move`) stands taller than a player: a normal one from
@@ -385,7 +386,7 @@ const BOSS_GROW = 1.5;
  */
 export function modelScaleFor(def: { size: number; model?: string; modelScale?: number; move?: string; boss?: boolean; mvp?: boolean }, size: THREE.Vector3) {
   const base = Math.max(0.7, def.size * (def.modelScale ?? (def.model?.startsWith('Big_') ? 1.25 : 1.0)));
-  // mini-bosses and MVP bosses: half as big again (2026-12-06)
+  // mini-bosses and MVP bosses: drawn BOSS_GROW times bigger
   if (def.mvp) return (base * BOSS_GROW) / Math.max(size.y, 1e-3);
   if (!def.move) return (base * (def.boss ? BOSS_GROW : 1)) / Math.max(size.y, 1e-3);
   if (def.boss) return (Math.max(base, HERO_H * 1.75) * BOSS_GROW) / Math.max(size.y, 1e-3);
