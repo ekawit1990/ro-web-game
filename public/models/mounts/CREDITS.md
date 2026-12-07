@@ -21,3 +21,8 @@ Added 2026-12-06 (MVP boss drops, same licence and credit, same treatment by bui
 - superbike_real.glb.gz: "Realistic Superbike"
 - superbike_style.glb.gz: "Stylized Superbike"
 - superbike_fury.glb.gz: "Red Fury"
+
+2026-12-07 (`tools/blender/round_wheels.py`, all ten): the simplified wheels came out as jagged polygons, so
+each WheelF / WheelR was replaced with a modelled round wheel (tyre, rim, spokes or dished hub, brake discs on
+the bikes) of the same size and axle, coloured from the old wheel's texture; bits of old tyre left in the body
+were removed. Run it again after build_mounts.py when a model is rebuilt.
