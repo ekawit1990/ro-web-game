@@ -21,6 +21,22 @@ downscaled from 2048 to 1024 px, the normal and metal/roughness maps dropped, a 
 weights and five clips (idle, walk, overhead axe chop, hit, death) added by `tools/rig_tiger.mjs`, positions
 quantized (KHR_mesh_quantization) and the file gzipped.
 
+## Dark_Saber.glb.gz (ดาร์กเซเบอร์, the MVP of เมืองปราสาทร้างโอเปร่า)
+
+"Crimson Soulreaper", made by the game's author with Meshy AI (https://www.meshy.ai) on the free plan,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Credit: Meshy AI.
+Changes for the game: 3.86 million triangles simplified to about 30,000 (meshoptimizer), the colour texture
+downscaled, the other maps dropped, a skeleton with skin weights and five clips (idle, walk, sword attack, hit,
+death) added by `tools/rig_monsters.mjs`, positions quantized and the file gzipped.
+
+## Crimson_Necromancer.glb.gz (จอมเวทจันทร์โลหิต, the MVP of ป่าไม้ตายเพลงหลอน)
+
+"Crimson Moon Necromancer", made by the game's author with Meshy AI (https://www.meshy.ai) on the free plan,
+licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Credit: Meshy AI.
+Changes for the game: 2.66 million triangles simplified to about 30,000 (meshoptimizer), the colour texture
+downscaled, the other maps dropped, a skeleton with skin weights and five clips (idle, walk, staff spell, hit,
+death) added by `tools/rig_monsters.mjs`, positions quantized and the file gzipped.
+
 ## ML001.glb.gz .. ML077.glb.gz (the 77 normal monsters)
 
 "Monster Music Land", made by the game's author with Meshy AI (https://www.meshy.ai) from the game's monster sheet,

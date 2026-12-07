@@ -3,7 +3,7 @@ import { StateView, schema, t, type SchemaType } from '@colyseus/schema';
 import {
   Buffs, CLASSES, CROWD_MAX, Character, Derived, ENDOW_SEC, ITEMS, type Element, elementMult, monsterElement, InvItem, JOB_CHANGE, MAGIC_SP_COST, MONSTERS, SKILLS, SPAWNS, SpawnDef, derive,
   STAT_KEYS, buffBlocks, buffStats, canUseSkill, debuffSec, isHealerBuff, HEALER_BUFF_SEC, type MonsterDef, type SkillDef, hitChance, monsterFlee, monsterHit, questCounts,
-  skillHeal, skillPower, skillSp, skillStatMult, targetsGround, targetsMonster, castTime, WAVE_FALL_MS, skillWaves, MONSTER_DAMAGE, RANGED_REACH, targetsPlayer, totalStats, outfitOf, MONSTER_SKILLS,
+  skillHeal, skillPower, skillSp, skillStatMult, targetsGround, targetsMonster, castTime, skillCooldown, WAVE_FALL_MS, skillWaves, MONSTER_DAMAGE, RANGED_REACH, targetsPlayer, totalStats, outfitOf, MONSTER_SKILLS,
   VEND_SKILL, VEND_MAX_PRICE, VEND_MAX_TOTAL, vendSlots, mountOf,
 } from '../../src/data/index.ts';
 import { ARENA_SPAWNS, CASTLE_CRYSTAL, CASTLE_INNER, GameMap, WARP_TOWNS, getMap, walkable } from '../../src/game/maps.ts';
@@ -926,8 +926,8 @@ export class MapRoom extends Room<{ state: MapState }> {
 
     p.sp -= sp;
     p.sitting = false;
-    seat.cooldowns.set(msg.id, this.now + (skill.cooldown ?? 1000));
-    const castMs = castTime(skill, totalStats(seat.char, seat.derived).dex);
+    seat.cooldowns.set(msg.id, this.now + skillCooldown(skill, seat.derived.delayCut, 1000));
+    const castMs = castTime(skill, totalStats(seat.char, seat.derived).dex, seat.derived.castCut);
     if (castMs > 0) {
       // เสียงสูง / ตัวโน้ตทำลาย: stand still for the cast, then it goes off at where the target was
       const sid = c.sessionId;
