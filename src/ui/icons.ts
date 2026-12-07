@@ -1,9 +1,7 @@
 import { CLASSES, ITEMS, SKILLS } from '../data';
 import * as THREE from 'three';
 import { buildCharacter, setEar, setGlasses, type CharRig, type Look } from '../three/models';
-import { buildHat } from '../three/hats';
 import { buildGlasses } from '../three/glasses';
-import { outline } from '../three/toon';
 import { animateRig, buildVrmCharacter, releaseVrm } from '../three/vrm';
 import { BASS_SHAPES, GUITAR_SHAPES } from '../three/guitarShapes';
 import { STICK_STYLES } from '../three/sticks';
@@ -16,7 +14,7 @@ const cache = new Map<string, string>();
 const EMOJI: Record<string, string> = {
   dagger: '🗡️', steel_dagger: '🗡️', basic_mic: '🎤', golden_mic: '🎤', acoustic_guitar: '🎸', electric_guitar: '🎸', wood_sticks: '🥢', steel_sticks: '🥢',
   basic_bass: '🎸', five_string_bass: '🎸', mini_keyboard: '🎹', synth: '🎹', band_tshirt: '👕', leather_jacket: '🧥',
-  note_ribbon: '🎀', headphones: '🎧', earbuds: '🎧', in_ear_monitor: '🎧', gaming_headset: '🎧', dj_headphones: '🎧', cat_headphones: '🎧', rock_cap: '🧢', pick_necklace: '📿', metronome_charm: '⏱️', banana: '🍌', carrot: '🥕',
+  headphones: '🎧', earbuds: '🎧', in_ear_monitor: '🎧', gaming_headset: '🎧', dj_headphones: '🎧', cat_headphones: '🎧', pick_necklace: '📿', metronome_charm: '⏱️', banana: '🍌', carrot: '🥕',
   note_shard: '🎵', silent_spore: '🍄', buzz_stinger: '📌', rock_chip: '🪨', golden_clef: '🗝️', drop_crystal: '💎',
   chick_feather: '🪶', sneakers: '👟', stage_boots: '🥾', dance_shoes: '👠', rock_boots: '🥾',
   tuning_ore: '💠', velvet_patch: '🧶', pure_tuning_ore: '🔷', gold_velvet: '🟨',
@@ -46,7 +44,9 @@ export function itemIcon(id: string): string {
   const hit = cache.get(id);
   if (hit) return hit;
   const item = ITEMS[id];
-  if (item?.hat || item?.glasses) {
+  // hats (2026-12-06): a picture of the Meshy model, drawn ahead (tools/meshy_hats_1206.py, dev hat sheet)
+  if (item?.mhat) return `${import.meta.env.BASE_URL ?? '/'}icons/hats/${id}.png`;
+  if (item?.glasses) {
     const url = hatIcon(id);
     if (url) {
       cache.set(id, url);
@@ -223,7 +223,7 @@ export function itemIcon(id: string): string {
 
 let hatCam: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 
-/** Music hats: the 3D hat itself, drawn once at 64x64 (shared little renderer) with an MVP glow for boss hats. */
+/** Glasses: the 3D glasses themselves, drawn once at 64x64 (shared little renderer) with an MVP glow for boss hats. */
 function hatIcon(id: string): string | null {
   try {
     if (!hatCam) {
@@ -241,14 +241,8 @@ function hatIcon(id: string): string | null {
     const { r, scene, cam } = hatCam;
     const g = new THREE.Group();
     const it = ITEMS[id];
-    if (it.glasses) {
-      if (!buildGlasses(g, it.glasses)) return null;
-      g.rotation.y = -0.3;
-    } else {
-      if (!buildHat(g, it.hat)) return null;
-      outline(g, 0.012);
-      g.rotation.y = -0.5;
-    }
+    if (!it.glasses || !buildGlasses(g, it.glasses)) return null;
+    g.rotation.y = -0.3;
     scene.add(g);
     // frame the hat: fit its bounding sphere
     const box = new THREE.Box3().setFromObject(g);
