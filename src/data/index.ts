@@ -139,8 +139,9 @@ export interface ItemDef {
   bonus?: CardBonus;
   /** MVP guitars: the body shape the guitarist carries (see src/three/guitarShapes.ts). */
   shape?: string;
-  /** Hats (2026-12-06): a Meshy model (src/three/meshyHats.ts): file, width x a cap's, lowest point, tilt. */
-  mhat?: { f: string; k: number; y: number; rx?: number };
+  /** Meshy hat: file, size (share of a cap's width), lowest point, tilt; cz/dy nudge it front-back/up on the head,
+   *  low = may come down past the brow (helmets, hoods). */
+  mhat?: { f: string; k: number; y: number; rx?: number; cz?: number; dy?: number; low?: boolean };
   /** Glasses (2026-11-18): the 3D glasses built in src/three/glasses.ts. */
   glasses?: { kind: string; c: string[] };
   /** Mounts (2026-11-18): the vehicle model (public/models/mounts/<model>.glb.gz) ridden with the ride button. */
