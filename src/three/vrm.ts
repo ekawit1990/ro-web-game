@@ -513,8 +513,13 @@ export async function buildVrmCharacter(look: Look, hat = ''): Promise<CharRig |
   const v0 = vrm.meta?.metaVersion === '0';
   const hatSlot = new THREE.Group();
   if (v0) hatSlot.rotation.y = Math.PI;
-  hatSlot.scale.setScalar(0.37 * CHIBI.head); // our hats fit a 0.33 head; a VRoid head is ~0.12 m (grown, semi-chibi)
-  hatSlot.position.y = 0.11 * CHIBI.head;
+  // our hats fit a 0.33 head; a VRoid head is ~0.12 m (grown, semi-chibi). Heads differ between models, so the
+  // slot follows this model's own skull (width and crown height) measured against the model the size was set on.
+  const fit = measureHead(vrm, head);
+  // puffy hair widens it a little (capped: twin tails and ribbons also count as hair at crown height)
+  const k = fit ? Math.min(1.4, Math.max(0.95, fit.w / HEAD_REF.w, Math.min(1.15, (0.85 * fit.hw) / HEAD_REF.hw))) : 1;
+  hatSlot.scale.setScalar(0.37 * CHIBI.head * k);
+  hatSlot.position.y = fit ? fit.top + (0.11 * CHIBI.head - HEAD_REF.top) * k : 0.11 * CHIBI.head;
   const earSlot = hatSlot.clone();
   head.add(hatSlot, earSlot);
 
@@ -1611,6 +1616,59 @@ export function animateRig(rig: CharRig, t: number, s: AnimState) {
 
 
 /** Semi-chibi / SD look made at load time on the raw bones, the .vrm files stay as they are. */
+/** Skull of the model the hat size was approved on (male hair 1), in head-bone space: width, crown height, hair width. */
+const HEAD_REF = { w: 0.2335, top: 0.2142, hw: 0.2313 };
+
+/** Width (x) and crown height (y) of the skin skinned to the head bone, in the local space of `head`.
+ *  Hair is left out: hats sit on the skull and hair styles vary far more than heads do. */
+function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; hw: number } | null {
+  const rawHead = vrm.humanoid.getRawBoneNode('head');
+  if (!rawHead) return null;
+  vrm.scene.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(head.matrixWorld).invert();
+  const v = new THREE.Vector3();
+  let minX = Infinity, maxX = -Infinity, maxY = -Infinity, n = 0;
+  vrm.scene.traverse((o) => {
+    const sm = o as THREE.SkinnedMesh;
+    if (!sm.isSkinnedMesh || !sm.visible) return;
+    const mats = ([] as THREE.Material[]).concat(sm.material);
+    if (mats.some((m) => /hair/i.test(m.name))) return;
+    const bi = sm.skeleton.bones.indexOf(rawHead as THREE.Bone);
+    if (bi < 0) return;
+    const idx = sm.geometry.getAttribute('skinIndex'), wt = sm.geometry.getAttribute('skinWeight');
+    if (!idx || !wt) return;
+    sm.skeleton.update();
+    for (let i = 0; i < idx.count; i++) {
+      let w = 0;
+      for (let j = 0; j < 4; j++) if (idx.getComponent(i, j) === bi) w += wt.getComponent(i, j);
+      if (w < 0.9) continue;
+      sm.getVertexPosition(i, v);
+      v.applyMatrix4(sm.matrixWorld).applyMatrix4(inv);
+      if (v.x < minX) minX = v.x;
+      if (v.x > maxX) maxX = v.x;
+      if (v.y > maxY) maxY = v.y;
+      n++;
+    }
+  });
+  if (n <= 50) return null;
+  // hair around the crown: a hat has to be wide enough to swallow it, or puffy styles poke through the sides
+  let hMin = Infinity, hMax = -Infinity;
+  vrm.scene.traverse((o) => {
+    const sm = o as THREE.SkinnedMesh;
+    if (!sm.isSkinnedMesh || !sm.visible) return;
+    if (!([] as THREE.Material[]).concat(sm.material).some((m) => /hair/i.test(m.name))) return;
+    const pos = sm.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      sm.getVertexPosition(i, v);
+      v.applyMatrix4(sm.matrixWorld).applyMatrix4(inv);
+      if (v.y < maxY - 0.06 || v.y > maxY + 0.08) continue;
+      if (v.x < hMin) hMin = v.x;
+      if (v.x > hMax) hMax = v.x;
+    }
+  });
+  return { w: maxX - minX, top: maxY, hw: hMax > hMin ? hMax - hMin : 0 };
+}
+
 function applySemiChibi(vrm: VRM) {
   const raw = (n: VRMHumanBoneName) => vrm.humanoid.getRawBoneNode(n);
   const { head: HEAD, eye: EYE, leg: LEG, arm: ARM, spine: SPINE } = CHIBI;
