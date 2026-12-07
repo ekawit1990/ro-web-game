@@ -384,7 +384,7 @@ export function setHat(rig: CharRig, item: string) {
   if (!h) return;
   const g = new THREE.Group();
   rig.hatSlot.add(g);
-  useMeshyHat(g, h, () => rig.hat === item && g.parent === rig.hatSlot);
+  useMeshyHat(g, h, () => rig.hat === item && g.parent === rig.hatSlot, rig.hatSlot.userData.head);
 }
 
 /** A headband over the top of the head (half torus). */

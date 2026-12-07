@@ -13,6 +13,7 @@ import { MIC_STYLES, buildMic } from './mics';
 import { mesh, toon } from './toon';
 import type { RideSeat } from './mounts';
 import { PHONE } from './device';
+import { headShape } from './meshyHats';
 import { track } from '../ui/loadProgress';
 
 /**
@@ -520,6 +521,12 @@ export async function buildVrmCharacter(look: Look, hat = ''): Promise<CharRig |
   const k = fit ? Math.min(1.4, Math.max(0.95, fit.w / HEAD_REF.w, Math.min(1.15, (0.85 * fit.hw) / HEAD_REF.hw))) : 1;
   hatSlot.scale.setScalar(0.37 * CHIBI.head * k);
   hatSlot.position.y = fit ? fit.top + (0.11 * CHIBI.head - HEAD_REF.top) * k : 0.11 * CHIBI.head;
+  // the head's own shape (skull + squashed hair, above the eyes) in hat space: each hat is lowered onto it (meshyHats.ts)
+  if (fit) {
+    hatSlot.updateMatrix();
+    const toSlot = hatSlot.matrix.clone().invert();
+    hatSlot.userData.head = headShape(fit.pts.map((p) => p.applyMatrix4(toSlot)), new THREE.Vector3(0, fit.brow, 0).applyMatrix4(toSlot).y);
+  }
   const earSlot = hatSlot.clone();
   head.add(hatSlot, earSlot);
 
@@ -1618,16 +1625,21 @@ export function animateRig(rig: CharRig, t: number, s: AnimState) {
 /** Semi-chibi / SD look made at load time on the raw bones, the .vrm files stay as they are. */
 /** Skull of the model the hat size was approved on (male hair 1), in head-bone space: width, crown height, hair width. */
 const HEAD_REF = { w: 0.2335, top: 0.2142, hw: 0.2313 };
+/** How much of the hair's thickness is left under a hat (the rest is pressed flat). */
+const HAIR_SQUASH = 0.2;
+/** Where a hat's rim may come down to: this share of the way from the eyes up to the crown. */
+const BROW = 0.15;
 
 /** Width (x) and crown height (y) of the skin skinned to the head bone, in the local space of `head`.
  *  Hair is left out: hats sit on the skull and hair styles vary far more than heads do. */
-function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; hw: number } | null {
+function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; hw: number; pts: THREE.Vector3[]; brow: number } | null {
   const rawHead = vrm.humanoid.getRawBoneNode('head');
   if (!rawHead) return null;
   vrm.scene.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(head.matrixWorld).invert();
   const v = new THREE.Vector3();
-  let minX = Infinity, maxX = -Infinity, maxY = -Infinity, n = 0;
+  let minX = Infinity, maxX = -Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity, n = 0;
+  const skull: THREE.Vector3[] = [], hair: THREE.Vector3[] = [];
   vrm.scene.traverse((o) => {
     const sm = o as THREE.SkinnedMesh;
     if (!sm.isSkinnedMesh || !sm.visible) return;
@@ -1647,6 +1659,9 @@ function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; 
       if (v.x < minX) minX = v.x;
       if (v.x > maxX) maxX = v.x;
       if (v.y > maxY) maxY = v.y;
+      if (v.z < minZ) minZ = v.z;
+      if (v.z > maxZ) maxZ = v.z;
+      skull.push(v.clone());
       n++;
     }
   });
@@ -1661,12 +1676,26 @@ function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; 
     for (let i = 0; i < pos.count; i++) {
       sm.getVertexPosition(i, v);
       v.applyMatrix4(sm.matrixWorld).applyMatrix4(inv);
+      hair.push(v.clone());
       if (v.y < maxY - 0.06 || v.y > maxY + 0.08) continue;
       if (v.x < hMin) hMin = v.x;
       if (v.x > hMax) hMax = v.x;
     }
   });
-  return { w: maxX - minX, top: maxY, hw: hMax > hMin ? hMax - hMin : 0 };
+  // eye level: a hat only rests on what is above it (a hood or a visor hangs in front of the face)
+  const eye = vrm.humanoid.getNormalizedBoneNode('leftEye')?.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).y;
+  const eyeY = eye !== undefined && eye < maxY - 0.03 ? eye : maxY - 0.1;
+  // hair under a hat is pressed flat: pull it most of the way in towards an ellipsoid round the skull
+  const c = new THREE.Vector3((minX + maxX) / 2, eyeY, (minZ + maxZ) / 2);
+  const ax = new THREE.Vector3((maxX - minX) / 2, maxY - eyeY, (maxZ - minZ) / 2);
+  const pts = skull.filter((p) => p.y > eyeY);
+  for (const p of hair) {
+    if (p.y <= eyeY) continue;
+    const d = p.clone().sub(c);
+    const e = Math.hypot(d.x / ax.x, d.y / ax.y, d.z / ax.z);
+    pts.push(e > 1 ? d.multiplyScalar((1 + (e - 1) * HAIR_SQUASH) / e).add(c) : p);
+  }
+  return { w: maxX - minX, top: maxY, hw: hMax > hMin ? hMax - hMin : 0, pts, brow: eyeY + (maxY - eyeY) * BROW };
 }
 
 function applySemiChibi(vrm: VRM) {
