@@ -37,8 +37,11 @@ export function daylight(p: number) {
 
 /** Maps with their own sky: no day and night there. */
 const FIXED: Partial<Record<Theme, true>> = { cave: true, abyss: true, inferno: true };
-/** The rain falls on these now and then (8-minute slots, the same for everyone). */
-const RAINY: Partial<Record<Theme, number>> = { town: 0.25, meadow: 0.3, forest: 0.4, marsh: 0.5, magic: 0.25, deadwood: 0.35, ruins: 0.35, beach: 0.15 };
+/**
+ * The rain falls on these now and then (8-minute slots, the same for everyone): chance per slot. Turned off for every
+ * map (2026-12-06, the player didn't want rain); e.g. { town: 0.25, forest: 0.4, marsh: 0.5 } brings it back.
+ */
+const RAINY: Partial<Record<Theme, number>> = {};
 
 interface SkyLook {
   zen: number; // zenith colour by day
