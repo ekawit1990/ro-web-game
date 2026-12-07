@@ -6,7 +6,7 @@ cut into a body and two wheels that spin, made light enough for phones.
     python tools/blender/build_mounts.py scooter_red     # one of them
     python tools/blender/build_mounts.py --src DIR --preview DIR
 
-Writes public/models/mounts/<name>.glb.gz with nodes:
+Writes public/models/mounts/<name>.glb.gz with nodes (then run round_wheels.py: it swaps the cut-out wheels for round modelled ones):
   Body, WheelF, WheelR   meshes; each wheel's origin is its axle (the game spins it about local X)
   Seat                   where the rider's hips go (top of the seat)
   GripL, GripR           the handlebar grips (L = the rider's left = game +X)
