@@ -13,8 +13,8 @@ LOW = {'shearling_aviator', 'moto_helmet', 'wolfhead_helm', 'arcane_hood', 'cent
 PERCH = {'crimson_crown', 'eclipse_circlet', 'void_spire_crown', 'golden_empire_crown', 'jeweled_crown',
          'crystal_horn_tiara', 'venomshard_crown'}
 FIT = {
-  'bunny_strawberry': {'cz': 0.24, 'rx': 0.0},
-  'arcane_hood': {'dy': 0.06},
+  'bunny_strawberry': {'cz': 0.12, 'dy': -0.1, 'rx': -0.05},
+  'arcane_hood': {'k': 1.55, 'cz': -0.08},
 }
 
 def main():
