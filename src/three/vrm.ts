@@ -525,7 +525,8 @@ export async function buildVrmCharacter(look: Look, hat = ''): Promise<CharRig |
   if (fit) {
     hatSlot.updateMatrix();
     const toSlot = hatSlot.matrix.clone().invert();
-    hatSlot.userData.head = headShape(fit.pts.map((p) => p.applyMatrix4(toSlot)), new THREE.Vector3(0, fit.brow, 0).applyMatrix4(toSlot).y);
+    const ySlot = (y: number) => new THREE.Vector3(0, y, 0).applyMatrix4(toSlot).y;
+    hatSlot.userData.head = headShape(fit.pts.map((p) => p.applyMatrix4(toSlot)), ySlot(fit.brow), ySlot(fit.browFront));
   }
   const earSlot = hatSlot.clone();
   head.add(hatSlot, earSlot);
@@ -1627,12 +1628,13 @@ export function animateRig(rig: CharRig, t: number, s: AnimState) {
 const HEAD_REF = { w: 0.2335, top: 0.2142, hw: 0.2313 };
 /** How much of the hair's thickness is left under a hat (the rest is pressed flat). */
 const HAIR_SQUASH = 0.2;
-/** Where a hat's rim may come down to: this share of the way from the eyes up to the crown. */
-const BROW = 0.15;
+/** Where a hat's band may come down to over the head, and a brim in front of the face: shares of the way from
+ *  the eyes up to the crown. */
+const BROW = 0.05, BROW_FRONT = 0.15;
 
 /** Width (x) and crown height (y) of the skin skinned to the head bone, in the local space of `head`.
  *  Hair is left out: hats sit on the skull and hair styles vary far more than heads do. */
-function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; hw: number; pts: THREE.Vector3[]; brow: number } | null {
+function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; hw: number; pts: THREE.Vector3[]; brow: number; browFront: number } | null {
   const rawHead = vrm.humanoid.getRawBoneNode('head');
   if (!rawHead) return null;
   vrm.scene.updateMatrixWorld(true);
@@ -1695,7 +1697,7 @@ function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; 
     const e = Math.hypot(d.x / ax.x, d.y / ax.y, d.z / ax.z);
     pts.push(e > 1 ? d.multiplyScalar((1 + (e - 1) * HAIR_SQUASH) / e).add(c) : p);
   }
-  return { w: maxX - minX, top: maxY, hw: hMax > hMin ? hMax - hMin : 0, pts, brow: eyeY + (maxY - eyeY) * BROW };
+  return { w: maxX - minX, top: maxY, hw: hMax > hMin ? hMax - hMin : 0, pts, brow: eyeY + (maxY - eyeY) * BROW, browFront: eyeY + (maxY - eyeY) * BROW_FRONT };
 }
 
 function applySemiChibi(vrm: VRM) {

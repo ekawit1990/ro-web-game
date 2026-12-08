@@ -140,8 +140,8 @@ export interface ItemDef {
   /** MVP guitars: the body shape the guitarist carries (see src/three/guitarShapes.ts). */
   shape?: string;
   /** Meshy hat: file, size (share of a cap's width), lowest point, tilt; cz/dy nudge it front-back/up on the head,
-   *  low = may come down past the brow (helmets, hoods). */
-  mhat?: { f: string; k: number; y: number; rx?: number; cz?: number; dy?: number; low?: boolean };
+   *  low = may come down past the brow (helmets, hoods), perch = sits on top at its own size (crowns). */
+  mhat?: { f: string; k: number; y: number; rx?: number; cz?: number; dy?: number; low?: boolean; perch?: boolean };
   /** Glasses (2026-11-18): the 3D glasses built in src/three/glasses.ts. */
   glasses?: { kind: string; c: string[] };
   /** Mounts (2026-11-18): the vehicle model (public/models/mounts/<model>.glb.gz) ridden with the ride button. */
