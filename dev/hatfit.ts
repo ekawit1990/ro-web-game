@@ -18,7 +18,7 @@ scene.background = new THREE.Color(0xcfd8e0);
 scene.add(new THREE.AmbientLight(0xffffff, 1.6));
 const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(2, 4, 3); scene.add(dl);
 (window as any).run = async () => {
-  const rig = await buildVrmCharacter({ gender, hair, hair_color: +(q.get('hc') ?? 0), face: 0 } as any, '');
+  const rig = await buildVrmCharacter({ gender, hair, hair_color: +(q.get('hc') ?? 0), face: 0, cls: q.get('cls') ?? 'teen' } as any, '');
   if (!rig) throw new Error('no rig');
   scene.add(rig.root);
   for (let i = 0; i < 5; i++) animateRig(rig, i * 0.016, { moving: false, sitting: false, dead: false, attack: 0, armed: false });
@@ -51,4 +51,15 @@ const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(2, 4, 3); sc
   const rows: string[] = [];
   for (let z = 0; z < hs.nz; z++) { let r = ''; for (let x = 0; x < hs.nx; x++) { const t = hs.top[x + z * hs.nx]; r += isNaN(t) ? '  .' : String(Math.round(t * 100)).padStart(3); } rows.push(r); }
   return { pos: rig!.hatSlot.position.y, sc: rig!.hatSlot.scale.x, x0: hs.x0, z0: hs.z0, nx: hs.nx, nz: hs.nz, cz: hs.cz, mx, rows };
+};
+(window as any).box = async () => {
+  const rig = await buildVrmCharacter({ gender, hair, hair_color: 0, face: 0 } as any, '');
+  scene.add(rig!.root);
+  for (let i = 0; i < 5; i++) animateRig(rig!, i * 0.016, { moving: false, sitting: false, dead: false, attack: 0, armed: false });
+  setHat(rig!, ids[0]);
+  for (let k = 0; k < 200; k++) { if (rig!.hatSlot.children[0]?.children.length) break; await new Promise((r) => setTimeout(r, 50)); }
+  rig!.root.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(rig!.hatSlot); const hp = rig!.head.getWorldPosition(new THREE.Vector3());
+  const g = rig!.hatSlot.children[0]?.children[0] as any;
+  return JSON.stringify({ min: b.min.y - hp.y, max: b.max.y - hp.y, w: b.max.x - b.min.x, gy: g?.position.y, gz: g?.position.z, ms: g?.children[0]?.children[0]?.scale.x });
 };
