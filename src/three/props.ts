@@ -1,3 +1,4 @@
+import { buildGrandTown, buildMonument } from './grandTown';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, THEMES, isLava, type GameMap, type Obj } from '../game/maps';
@@ -425,6 +426,7 @@ export function buildProps(map: GameMap): THREE.Group {
       case 'stall': obj = stall(o); break;
       case 'tree': trees.push({ x: o.x + 0.5, z: o.y + 0.5, s: o.big ? 1.3 : 0.95 }); break;
       case 'rock': rocks.push({ x: o.x + 0.5, z: o.y + 0.5, s: 0.9 }); break;
+      case 'monument': obj = buildMonument(o); break;
       case 'fountain': obj = buildFountain(); obj.position.set(Math.floor(o.x) + 2, 0, Math.floor(o.y) + 2); break;
       case 'goods': obj = buildGoods(o.x, o.y); break;
       case 'cart': obj = buildCart(o.x, o.y); break;
@@ -437,7 +439,7 @@ export function buildProps(map: GameMap): THREE.Group {
       case 'banner': obj = banner(o.color); break;
     }
     if (!obj) continue;
-    if (o.kind !== 'building' && o.kind !== 'stall' && o.kind !== 'fountain' && o.kind !== 'palace') obj.position.set(o.x + 0.5, 0, o.y + 0.5);
+    if (o.kind !== 'building' && o.kind !== 'stall' && o.kind !== 'fountain' && o.kind !== 'monument' && o.kind !== 'palace') obj.position.set(o.x + 0.5, 0, o.y + 0.5);
     obj.userData.obj = o; // lets village.ts swap in the modelled version
     g.add(obj);
   }
@@ -465,6 +467,8 @@ export function buildProps(map: GameMap): THREE.Group {
   if (ruins) g.add(ruins);
   const magic = buildMagicProps(map);
   if (magic) g.add(magic);
+  const grand = buildGrandTown(map);
+  if (grand) g.add(grand);
   return g;
 }
 
