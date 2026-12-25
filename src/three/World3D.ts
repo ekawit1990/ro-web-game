@@ -280,6 +280,11 @@ export class World3D {
   /** A coloured flash over the screen for your own big skills. */
   private screenFlash?: HTMLDivElement;
   private screenFlashAmt = 0;
+  /** A dark frame round the screen for a moment on your own big blasts, so the light in the middle pops. */
+  private vignetteEl?: HTMLDivElement;
+  private vignetteAmt = 0;
+  /** The camera kicking in towards you on your own big hits (0..1, fades fast). */
+  private punchAmt = 0;
 
   private me!: PlayerActor;
   private players = new Map<string, PlayerActor>();
@@ -434,6 +439,7 @@ export class World3D {
     this.unsubs.forEach((u) => u());
     this.overlay.remove();
     this.screenFlash?.remove();
+    this.vignetteEl?.remove();
     renderer?.domElement.remove();
     // free the GPU side of everything on this map (cached models re-upload if the next map uses them):
     // phones reload the page once enough old maps pile up in GPU memory
@@ -1673,7 +1679,7 @@ export class World3D {
       this.camera.updateProjectionMatrix();
     }
     this.camTarget.lerp(this.labelAt.set(this.me.x, lookY, this.me.y), Math.min(1, dt * 8));
-    const cd = Math.min(d, this.camFree);
+    const cd = Math.min(d, this.camFree) * (1 - 0.1 * Math.sin(Math.min(1, this.punchAmt) * Math.PI * 0.5));
     this.camera.position.set(
       this.camTarget.x + Math.sin(this.yaw) * Math.cos(pitch) * cd,
       this.camTarget.y + Math.sin(pitch) * cd,
@@ -2551,6 +2557,7 @@ export class World3D {
         if (h.m) {
           const m = this.monsters.get(h.m);
           if (!m) return;
+          this.epicHit(pal, msg.by === this.room.sessionId, new THREE.Vector3(m.x, m.rig.height * 0.55, m.y), i, msg.hits.length);
           this.floatText(this.top(m).add(new THREE.Vector3(0, i * 0.12, 0)), String(h.dmg), msg.by === this.room.sessionId ? 'skill' : 'other');
           this.flash(m.rig.root);
         } else if (h.p) this.playerNumber(h.p, h.dmg, msg.by, i);
@@ -3007,7 +3014,22 @@ export class World3D {
       },
       flash: (color, amount) => mine && this.flashScreen(color, amount),
       shake: (amp) => mine && this.shake(amp),
+      vignette: (amount) => mine && this.vignette(amount),
+      punch: (amount) => {
+        if (mine) this.punchAmt = Math.max(this.punchAmt, amount);
+      },
+      mine,
     };
+  }
+
+  private vignette(amount: number) {
+    if (!this.vignetteEl) {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 38%, rgba(4,0,16,0.55) 78%, rgba(4,0,16,0.9) 100%)';
+      this.container.appendChild(d);
+      this.vignetteEl = d;
+    }
+    this.vignetteAmt = Math.max(this.vignetteAmt, amount);
   }
 
   /** The grand-layer colours of a skill's class (the DJ's take the spell's own colour). */
@@ -3071,6 +3093,11 @@ export class World3D {
       this.screenFlashAmt = Math.max(0, this.screenFlashAmt - dt * 1.6);
       this.screenFlash.style.opacity = String(this.screenFlashAmt);
     }
+    if (this.vignetteEl && (this.vignetteAmt > 0 || this.vignetteEl.style.opacity !== '0')) {
+      this.vignetteAmt = Math.max(0, this.vignetteAmt - dt * 0.8);
+      this.vignetteEl.style.opacity = this.vignetteAmt.toFixed(2);
+    }
+    this.punchAmt = Math.max(0, this.punchAmt - dt * 3);
   }
 
   /** The context the big skill effects in xslash.ts / guitarfx.ts draw with. */
