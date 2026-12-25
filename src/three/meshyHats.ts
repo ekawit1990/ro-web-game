@@ -108,34 +108,15 @@ export function placeMeshyHat(model: THREE.Object3D, h: MeshyHat, head?: HeadSha
     const key = `${h.k},${h.rx ?? 0}`;
     const per = pointCache.get(model) ?? pointCache.set(model, new Map()).get(model)!;
     const pts = per.get(key) ?? per.set(key, hatPoints(tilt, box)).get(key)!;
-    // size: as wide as this head (with its pressed hair) where it sits, a little more for the hat's own thickness,
-    // then worn pulled down to the brow. Helmets/hoods (`low`) and crowns (`perch`) keep their own size.
-    let best = fitOnHead(pts, head, h), f = 1;
+    // size: the slot already follows this skull, so each hat has one size (`s`, set by eye), a little bigger over
+    // puffy hair (its width where the hat sits); then worn pulled down to the brow. Helmets/hoods (`low`) and
+    // crowns (`perch`) keep their own size. (Searching the size per head made some hats jump, 2026-12-25.)
+    let f = 1;
     if (!h.low && !h.perch) {
-      const yMid = head.brow + (head.crown - head.brow) * 0.5;
-      const headW = widthAt(head, yMid);
-      const err = (k: number) => {
-        const t = fitOnHead(pts, head, h, k);
-        const d = Math.max(t.top, t.brow);
-        let x0 = Infinity, x1 = -Infinity;
-        // the hat's width at that height: the columns that reach it
-        for (let i = 0; i < pts.xyz.length; i += 4) {
-          if (pts.xyz[i + 2] * k + d > yMid || pts.xyz[i + 3] * k + d < yMid) continue;
-          x0 = Math.min(x0, pts.xyz[i] * k);
-          x1 = Math.max(x1, pts.xyz[i] * k);
-        }
-        return { t, e: x1 > x0 ? Math.abs((x1 - x0) / headW - HAT_W) : Infinity };
-      };
-      // coarse, then finer round the best
-      let e = Infinity;
-      const tryK = (k: number) => {
-        const r = err(k);
-        if (r.e < e) [e, best, f] = [r.e, r.t, k];
-      };
-      for (let k = MIN_SIZE; k <= MAX_SIZE + 1e-6; k += 0.1) tryK(k);
-      const c = f;
-      for (let k = c - 0.075; k <= c + 0.076; k += 0.025) if (k >= MIN_SIZE && Math.abs(k - c) > 1e-6) tryK(k);
+      const hair = widthAt(head, head.brow + (head.crown - head.brow) * 0.5) / HEAD_W;
+      f = (h.s ?? 1) * Math.min(MAX_HAIR, Math.max(MIN_HAIR, hair));
     }
+    const best = fitOnHead(pts, head, h, f);
     m.scale.multiplyScalar(f);
     const d = h.low || h.perch ? best.top : Math.max(best.top, best.brow);
     if (d > -Infinity) g.position.set(0, d + (h.dy ?? 0), best.dz);
@@ -143,8 +124,8 @@ export function placeMeshyHat(model: THREE.Object3D, h: MeshyHat, head?: HeadSha
   return g;
 }
 
-/** Range of sizes tried (x the data's k), and the hat's width over the head's where it sits. */
-const MIN_SIZE = 0.5, MAX_SIZE = 1.6, HAT_W = 1.3;
+/** Head width at mid-head in hat space on most models, and how far hair may change a hat's size. */
+const HEAD_W = 0.42, MIN_HAIR = 0.92, MAX_HAIR = 1.1;
 
 /** Width (x) of the head at height y: the cells whose top reaches y. */
 function widthAt(head: HeadShape, y: number) {
