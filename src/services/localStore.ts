@@ -7,7 +7,7 @@ import {
 import type { GameStore, KillResult, RefineResult, RewardShare, TradeOffer } from './store';
 
 const KEY = 'music-land-save-v2';
-export const TOWN_SPAWN = { map: 'town', x: 48.5, y: 55.5 };
+export const TOWN_SPAWN = { map: 'town', x: 64.5, y: 73.5 }; // the town's spawn in maps.ts
 
 interface SaveFile {
   characters: Character[];

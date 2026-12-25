@@ -1537,6 +1537,16 @@ export function getMap(id: string): GameMap {
   return built.get(id)!;
 }
 
+/**
+ * Where a stored position (last seen, or saved with Burapa) puts a player now. The capital grew and every map got a
+ * set piece on 2026-12-25, so an old spot can be inside a wall: those go to the spawn point, and so does the
+ * database's default position, the spawn of the old 96-tile town.
+ */
+export function standAt(m: GameMap, x: number, y: number) {
+  const old = m.id === 'town' && x === 48.5 && y === 55.5;
+  return !old && walkable(m, x, y) ? { x, y } : { x: m.spawn.x, y: m.spawn.y };
+}
+
 export function walkable(m: GameMap, x: number, y: number) {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
