@@ -95,20 +95,33 @@ const PICK: Record<Clip, RegExp> = {
   death: /^Death$/,
 };
 
+/**
+ * A rigged monster: its clips, plus a little motion of the whole body on top (in `jolt`, a group round the model):
+ * it steps in with each blow, recoils and squashes when hit, and no two of a kind move in step.
+ */
 export class MonsterAnim {
   private actions: Partial<Record<Clip, THREE.AnimationAction>> = {};
   private base: Clip = 'idle';
   private cur?: THREE.AnimationAction;
   private busy = 0; // seconds left of a one-shot
+  private atk = -1; // seconds into the attack clip, -1 none
+  private atkLen = 1;
+  private hurt = 0; // seconds left of the recoil
+  static readonly HURT = 0.26;
   readonly mixer: THREE.AnimationMixer;
 
-  constructor(obj: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  /** `h` = the model's height in world units (how far it steps in scales with it). */
+  constructor(obj: THREE.Object3D, clips: THREE.AnimationClip[], private jolt?: THREE.Object3D, private h = 1) {
     this.mixer = new THREE.AnimationMixer(obj);
+    // each one at its own pace, a few percent either way
+    this.mixer.timeScale = 0.92 + Math.random() * 0.16;
     for (const k of Object.keys(PICK) as Clip[]) {
       const c = clips.find((c) => PICK[k].test(c.name)) ?? (k === 'move' ? clips.find((c) => c.name === 'Run') : undefined);
       if (c) this.actions[k] = this.mixer.clipAction(c);
     }
     this.play('idle', true);
+    // and not all breathing at once
+    if (this.cur) this.cur.time = Math.random() * this.cur.getClip().duration;
   }
 
   private play(k: Clip, loop: boolean, fade = 0.18) {
@@ -125,14 +138,28 @@ export class MonsterAnim {
 
   /** One-shot reactions; a death cannot be interrupted. */
   attack() {
-    if (this.base !== 'death') this.play('attack', false, 0.08);
+    if (this.base === 'death') return;
+    this.play('attack', false, 0.08);
+    const a = this.actions.attack;
+    if (a) {
+      this.atk = 0;
+      this.atkLen = a.getClip().duration;
+    }
   }
   hit() {
-    if (this.base !== 'death' && this.busy <= 0) this.play('hit', false, 0.06);
+    if (this.base === 'death') return;
+    // the body always flinches; the hit clip only plays when it isn't in the middle of a blow
+    this.hurt = MonsterAnim.HURT;
+    if (this.busy <= 0) this.play('hit', false, 0.06);
   }
   die() {
     this.base = 'death';
     this.busy = 0;
+    this.atk = -1;
+    this.hurt = 0;
+    this.jolt?.position.set(0, 0, 0);
+    this.jolt?.rotation.set(0, 0, 0);
+    this.jolt?.scale.setScalar(1);
     this.cur = undefined;
     this.mixer.stopAllAction();
     this.play('death', false, 0);
@@ -149,8 +176,39 @@ export class MonsterAnim {
       this.base = moving ? 'move' : 'idle';
       if (this.busy > 0) this.busy -= dt;
       if (this.busy <= 0) this.play(this.base, true);
+      this.body(dt * this.mixer.timeScale);
     }
     this.mixer.update(dt);
+  }
+
+  private body(dt: number) {
+    const j = this.jolt;
+    if (!j) return;
+    let z = 0, rx = 0, sxz = 1, sy = 1;
+    if (this.atk >= 0) {
+      // steps in as the blow comes down (the middle of the clip), and back
+      this.atk += dt;
+      const u = this.atk / this.atkLen;
+      if (u >= 1) this.atk = -1;
+      else {
+        const k = THREE.MathUtils.clamp((u - 0.2) / 0.55, 0, 1);
+        z = Math.sin(k * Math.PI) * 0.09 * this.h;
+        rx = Math.sin(k * Math.PI) * 0.05;
+      }
+    }
+    if (this.hurt > 0) {
+      // knocked back a touch and squashed, fast in and slower out
+      this.hurt = Math.max(0, this.hurt - dt);
+      const e = 1 - this.hurt / MonsterAnim.HURT;
+      const f = e < 0.2 ? e / 0.2 : (1 - e) / 0.8;
+      z -= f * 0.05 * this.h;
+      rx -= f * 0.12;
+      sy -= f * 0.08;
+      sxz += f * 0.05;
+    }
+    j.position.set(0, 0, z);
+    j.rotation.set(rx, 0, 0);
+    j.scale.set(sxz, sy, sxz);
   }
 }
 
@@ -221,7 +279,9 @@ export class PropAnim {
         p.rotation.set(-1.0 * k, 0, 0.5 * k);
         p.scale.setScalar(1 - 0.25 * k);
       } else {
-        p.rotation.set(-1.2 * k, 0, 0.18 * k);
+        // topples over and bounces once where it lands
+        const b = this.dead > 0.8 ? Math.sin(((this.dead - 0.8) / 0.2) * Math.PI) * 0.1 : 0;
+        p.rotation.set(-1.2 * k + b, 0, 0.18 * k);
         p.scale.setScalar(1);
         p.position.y = 0;
       }
@@ -231,7 +291,7 @@ export class PropAnim {
     const t = this.t;
     this.move += ((moving ? 1 : 0) - this.move) * Math.min(1, dt * 6);
     const mv = this.move;
-    let rx = 0, ry = Math.sin(t * 0.7) * 0.05, rz = 0, y = 0, sx = 1, sy = 1;
+    let rx = 0, ry = Math.sin(t * 0.7) * 0.05, rz = 0, y = 0, z = 0, sx = 1, sy = 1;
     if (st === 'hop') {
       // a hop every ~0.4 s while moving: up in an arc, squashed on landing, stretched at take-off
       const ph = (t * 2.6) % 1;
@@ -286,6 +346,8 @@ export class PropAnim {
       const swing = u < 0.35 ? -0.16 * Math.sin((u / 0.35) * Math.PI * 0.5) : -0.16 + 0.42 * Math.sin(((u - 0.35) / 0.65) * Math.PI);
       rx += st === 'plant' ? swing * 1.6 : swing;
       ry += Math.sin(u * Math.PI) * (st === 'hop' ? 0 : 0.25);
+      // and steps in with it
+      if (st !== 'plant') z = u < 0.35 ? -0.03 * h * (u / 0.35) : Math.sin(((u - 0.35) / 0.65) * Math.PI) * 0.1 * h;
       if (st === 'hop') {
         // a body slam: crouch, then spring up and forward
         const k = u < 0.35 ? u / 0.35 : 1 - (u - 0.35) / 0.65;
@@ -300,11 +362,13 @@ export class PropAnim {
       rx -= j * 0.14;
       sx *= 1 + j * 0.06;
       sy *= 1 - j * 0.08;
+      z -= j * 0.04 * h;
     }
     p.rotation.set(rx + this.lean, ry, rz);
     // a tilt about the feet pushes one edge into the ground: lift it by that much (not fliers, they hover anyway)
     const lift = st === 'fly' || st === 'float' ? 0 : Math.abs(Math.sin(rx + this.lean)) * this.hz + Math.abs(Math.sin(rz)) * this.hx;
     p.position.y = y + lift;
+    p.position.z = z;
     if (st !== 'slither') p.scale.set(sx, sy, sx);
   }
 }
@@ -460,7 +524,13 @@ export async function upgradeMonster(rig: MonsterRig, key: string, alive: () => 
     body.add(lean);
     body.userData.lean = lean;
     body.userData.half = [(size.x * s) / 2, (size.z * s) / 2, size.y * s];
-  } else body.add(obj);
+  } else {
+    // a rigged one sits in a group that steps and flinches on top of its clips (see MonsterAnim)
+    const jolt = new THREE.Group();
+    jolt.add(obj);
+    body.add(jolt);
+    body.userData.jolt = jolt;
+  }
   // a sculpt mini-boss wears its own crown; the drawn one goes with the drawn body
   const crown = def.move ? undefined : rig.body.getObjectByName('crown');
   const top = obj.position.y + box.max.y * s;
@@ -478,5 +548,5 @@ export async function upgradeMonster(rig: MonsterRig, key: string, alive: () => 
   root.children.splice(Math.max(0, i), 0, body);
   rig.body = body;
   rig.height = top + (crown ? 0.3 : 0);
-  return pivot ? new PropAnim(pivot, def.move ?? 'walk', want, (size.x * s) / 2, (size.z * s) / 2) : new MonsterAnim(obj, src.clips);
+  return pivot ? new PropAnim(pivot, def.move ?? 'walk', want, (size.x * s) / 2, (size.z * s) / 2) : new MonsterAnim(obj, src.clips, body.userData.jolt as THREE.Object3D, want);
 }

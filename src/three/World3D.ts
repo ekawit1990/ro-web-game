@@ -46,6 +46,8 @@ const JOB_FX = new Set<ClassKey>(['drummer', 'guitarist', 'bassist', 'singer']);
 const SOLID_FX = new Set(['drummer', 'guitarist', 'bassist', 'singer'].map((k) => new THREE.Color(CLASSES[k as ClassKey].fxColor!).getHex()));
 const blendFor = (color: number) => (SOLID_FX.has(color) ? THREE.NormalBlending : THREE.AdditiveBlending);
 
+/** How long a player's flinch from a hit lasts (ms). */
+const HURT_MS = 380;
 const TILE_PX = 32; // derived.moveSpeed is pixels/second at this tile size (same as the server)
 const MOVE_SEND_MS = 100;
 const COMBAT_TIME = 0.8; // seconds the instrument stays in hand (and the fighting pose stays) after an attack or skill: stand again within a second
@@ -126,6 +128,8 @@ interface PlayerActor {
   spin?: number;
   /** Playing / singing for a buff skill or a cast until this time (ms, performance.now()). */
   performUntil?: number;
+  /** When a blow last landed on them (performance.now()), for the flinch. */
+  hurtAt?: number;
   perform?: number;
   /** หนีไปกลับ PR */
   hidden?: boolean;
@@ -1271,6 +1275,7 @@ export class World3D {
         else {
           this.floatText(p, String(msg.dmg), v === this.me ? 'take' : msg.crit ? 'crit' : a === this.me ? 'deal' : 'other');
           this.flash(v.rig.root, 0xff3333);
+          v.hurtAt = performance.now();
         }
       };
       if (a) {
@@ -1313,6 +1318,7 @@ export class World3D {
         else {
           this.floatText(p, String(msg.dmg), 'take');
           this.flash(v.rig.root, 0xff3333);
+          v.hurtAt = performance.now();
         }
       };
       // an archer's arrow or a caster's spell flies first: the hit shows when it lands
@@ -1504,6 +1510,7 @@ export class World3D {
           else {
             this.floatText(p, String(h.dmg), 'take', 1300);
             this.flash(v.rig.root, 0xff3333);
+            v.hurtAt = performance.now();
             if (v === this.me) sfx('hurt');
           }
         }, fx === 'soul_chain' || fx === 'tiger_pounce' ? 250 : 60 + i * 20);
@@ -1894,7 +1901,7 @@ export class World3D {
           a.rig.root.position.set(a.dash.x + (a.x - a.dash.x) * e, 0, a.dash.y + (a.y - a.dash.y) * e);
         }
       }
-      if (inView && (a === this.me || !this.animSkip(a.x, a.y, a.rig.root.id))) animateRig(a.rig, t, { moving: a.moving > 0, sitting: a.sitting, dead: a.dead, attack: a.attack, drawn: a.combat > 0 || a.ready > 0, armed: a.armed, combo: a.combo, perform: a.perform, ready: a.ready > 0, ride: a.mount?.seat });
+      if (inView && (a === this.me || !this.animSkip(a.x, a.y, a.rig.root.id))) animateRig(a.rig, t, { moving: a.moving > 0, sitting: a.sitting, dead: a.dead, attack: a.attack, drawn: a.combat > 0 || a.ready > 0, armed: a.armed, combo: a.combo, perform: a.perform, ready: a.ready > 0, ride: a.mount?.seat, hurt: Math.max(0, 1 - (performance.now() - (a.hurtAt ?? -1e9)) / HURT_MS) });
       if (a.cast) {
         const k = Math.min(1, (performance.now() - a.cast.start) / a.cast.ms);
         this.bar(a.cast.fill, k);
@@ -2564,6 +2571,7 @@ export class World3D {
     if (dmg < 0) return this.floatText(at, `+${-dmg}`, 'heal');
     this.floatText(at, String(dmg), p === this.me ? 'take' : by === this.room.sessionId ? 'skill' : 'other');
     this.flash(p.rig.root, color);
+    p.hurtAt = performance.now();
     if (p === this.me) sfx('hurt');
   }
 
