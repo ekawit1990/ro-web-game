@@ -5,6 +5,7 @@ import { toon } from './toon';
 import { buildGoods } from './townprops';
 import { track } from '../ui/loadProgress';
 import { VILLAGE_MAX_SCALE, VILLAGE_TALL } from './townScale';
+import { compact, instanceProps } from './batch';
 import { fadeable } from './houseFade';
 
 /**
@@ -120,6 +121,7 @@ export async function upgradeVillage(props: THREE.Group, objects: Obj[], center:
     const o = c.userData.obj as Obj | undefined;
     if (o && 'x' in o) old.set(`${o.kind}:${o.x}:${o.y}`, c);
   }
+  const alike: THREE.Object3D[] = []; // stalls, crates and benches: the same models over and over
   const keyOf = (o: Obj) => `${o.kind}:${o.x}:${o.y}`;
   const targets = objects.filter((o) => o.kind === 'building' || o.kind === 'stall' || o.kind === 'crate' || o.kind === 'bench');
   await Promise.all(places.map(async (p, i) => {
@@ -133,7 +135,7 @@ export async function upgradeVillage(props: THREE.Group, objects: Obj[], center:
         const g = buildGoods(targets[i].x * 2 + (side > 0 ? 1 : 0), targets[i].y * 2 + 7);
         g.position.set(side * 0.5, 0, 0.72);
         g.scale.setScalar(0.85);
-        placed.add(g);
+        placed.add(compact(g));
       }
     }
     if (targets[i].kind === 'building') {
@@ -142,5 +144,7 @@ export async function upgradeVillage(props: THREE.Group, objects: Obj[], center:
     }
     props.add(placed);
     if (was) props.remove(was);
+    if (targets[i].kind !== 'building') alike.push(placed);
   }));
+  if (alive()) instanceProps(props, alike);
 }

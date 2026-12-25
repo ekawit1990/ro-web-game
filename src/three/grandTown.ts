@@ -1,39 +1,25 @@
 import * as THREE from 'three';
-import type { GameMap, Obj } from '../game/maps';
-import { tower } from './castle';
+import { G, type GameMap, type Obj } from '../game/maps';
+import { compact, instanceProps } from './batch';
+import { fadeable } from './houseFade';
+import { glowDot as glow } from './landmarkKit';
 import { nightLevel } from './sky';
 import { outline, shadows, toon } from './toon';
 import { buildFountain } from './townprops';
 
 /**
- * The grand town (2026-12-24): what makes เมืองเมโลเดีย feel like a capital.
+ * The grand towns: what makes เมืองเมโลเดีย feel like a capital (2026-12-24), and the lanterns of the other two cities
+ * (2026-12-25).
  * - the monument in the middle of the plaza: the old fountain, bigger, on stepped marble, under a tall white-and-gold
  *   spire with golden notes circling it and a floating crystal on top (glows and throws light beams at night)
  * - flag poles round the plaza with strings of festival bulbs running up to the spire
  * - bulb strings across every avenue between the lamp posts
- * - the royal keep: a giant castle behind the north wall, outside the tile grid (no tiles, no collision, no bandwidth)
+ * - the royal keep behind the north wall is one of the giants in landmarks.ts
  * - warm window light on the houses at night
  * Everything reads `nightLevel` (sky.ts) every frame, so the lights come up at dusk.
  */
 
 const BULB_COLS = [0xffd36a, 0xff8fc8, 0x7fe8ff, 0xfff1c4, 0xb48cff];
-
-let glowTex: THREE.Texture | null = null;
-function glow(): THREE.Texture {
-  if (glowTex) return glowTex;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const c = cv.getContext('2d')!;
-  const gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)');
-  gr.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-  gr.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = gr;
-  c.fillRect(0, 0, 64, 64);
-  glowTex = new THREE.CanvasTexture(cv);
-  glowTex.colorSpace = THREE.SRGBColorSpace;
-  return glowTex;
-}
 
 /** Additive glow dots, one per position, fading in with the night (`base` = how much shows by day). */
 function glowPoints(pos: number[], cols: number[], size: number, base = 0): THREE.Points {
@@ -63,11 +49,11 @@ function string(a: THREE.Vector3, b: THREE.Vector3, sag: number, step: number, p
   }
 }
 
-/** Bulbs as tiny bright spheres (one instanced mesh) + their night glow + the wire between them. */
-function bulbs(pos: number[], cols: number[], wires: number[]): THREE.Group {
+/** Bulbs as tiny bright spheres (one instanced mesh) + their night glow + the wire between them. `r` > 0.1 = lanterns. */
+function bulbs(pos: number[], cols: number[], wires: number[], r = 0.075, halo = 0.9): THREE.Group {
   const g = new THREE.Group();
   const n = pos.length / 3;
-  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 8, 6).scale(1, r > 0.1 ? 1.35 : 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
   const m = new THREE.Matrix4();
   const c = new THREE.Color();
   for (let i = 0; i < n; i++) {
@@ -76,10 +62,12 @@ function bulbs(pos: number[], cols: number[], wires: number[]): THREE.Group {
   }
   im.frustumCulled = false;
   g.add(im);
-  const lg = new THREE.BufferGeometry();
-  lg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-  g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2a2320 })));
-  g.add(glowPoints(pos, cols, 0.9));
+  if (wires.length) {
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
+    g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2a2320 })));
+  }
+  g.add(glowPoints(pos, cols, halo));
   return g;
 }
 
@@ -120,10 +108,10 @@ function beams(): THREE.Group {
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uOp: { value: 0 }, uCol: { value: new THREE.Color(0x9fdcff) } },
     vertexShader: 'varying float vH; void main(){ vH = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying float vH; void main(){ gl_FragColor = vec4(uCol, uOp * pow(1.0 - vH, 1.6)); }',
+    fragmentShader: 'uniform float uOp; uniform vec3 uCol; varying float vH; void main(){ gl_FragColor = vec4(uCol, uOp * pow(vH, 1.6)); }',
   });
   const H = 60;
-  // a cone opening upwards; uv.y runs 0 at the top to 1 at the bottom on CylinderGeometry, flipped below
+  // a cone opening upwards, brightest at the crystal (uv.y is 1 at the top: flipped)
   const geo = new THREE.CylinderGeometry(3.2, 0.25, H, 20, 1, true).translate(0, H / 2, 0);
   const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
@@ -137,7 +125,7 @@ function beams(): THREE.Group {
     g.add(b);
   }
   g.userData.tick = (t: number) => {
-    mat.uniforms.uOp.value = 0.22 * nightLevel.value;
+    mat.uniforms.uOp.value = 0.16 * nightLevel.value;
     g.rotation.y = t * 0.25;
     g.visible = nightLevel.value > 0.02;
   };
@@ -222,11 +210,14 @@ export function buildMonument(o: Extract<Obj, { kind: 'monument' }>): THREE.Grou
   g.add(orbit);
   const lamps = glowPoints(lampPos, [0xffd98a, 0xffd98a, 0xffd98a, 0xffd98a], 2.6, 0.15);
   g.add(lamps);
+  outline(g, 0.02);
+  shadows(g, true, true);
+  for (const n of orbit.children) compact(n);
+  compact(g, crystal, orbit);
+  fadeable(g); // you can stand behind it
   const light = beams();
   light.position.y = CRYSTAL_Y;
   g.add(light);
-  outline(g, 0.02);
-  shadows(g, true, true);
   g.userData.tick = (t: number) => {
     const night = nightLevel.value;
     crystal.rotation.y = t * 0.6;
@@ -241,93 +232,6 @@ export function buildMonument(o: Extract<Obj, { kind: 'monument' }>): THREE.Grou
     light.userData.tick(t);
   };
   return g;
-}
-
-// ---------------------------------------------------------------- the royal keep, beyond the north wall
-
-function royalKeep(map: GameMap): THREE.Group | null {
-  const c = map.objects.find((o) => o.kind === 'castle') as Extract<Obj, { kind: 'castle' }> | undefined;
-  if (!c) return null;
-  const g = new THREE.Group();
-  const mid = c.x + c.w / 2;
-  g.position.set(mid, 0, -11);
-  const stone = toon('#ddd6c6');
-  const stoneDark = toon('#bfb7a6');
-  // a terrace for it all to stand on, and the great hall
-  const terrace = new THREE.Mesh(new THREE.BoxGeometry(56, 1.2, 26), stoneDark);
-  terrace.position.y = 0.6;
-  g.add(terrace);
-  const hall = new THREE.Mesh(new THREE.BoxGeometry(30, 11, 12), stone);
-  hall.position.set(0, 6.7, 1);
-  g.add(hall);
-  const hallRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 7.5, 5.5, 4, 1), toon('#4f6fa8'));
-  hallRoof.scale.set(2.85, 1, 0.82);
-  hallRoof.rotation.y = Math.PI / 4;
-  hallRoof.position.set(0, 12.2 + 2.75, 1);
-  g.add(hallRoof);
-  // the donjon, two great towers either side, and turrets out on the terrace
-  const place = (t: THREE.Group, x: number, z: number, y = 1.2) => {
-    t.position.set(x, y, z);
-    g.add(t);
-  };
-  place(tower(4.4, 24, 13), 0, -3);
-  for (const s of [-1, 1]) {
-    place(tower(2.8, 18, 8.5), s * 12, -1);
-    place(tower(1.9, 13, 6), s * 21, 5);
-    place(tower(1.6, 10.5, 5), s * 24, -6);
-    place(tower(1.4, 15, 5.5), s * 6.5, -9);
-  }
-  // gold spire on the donjon
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.22, 4, 8), toon('#e6b53c'));
-  spire.position.set(0, 1.2 + 24 + 13 + 2.4, -3);
-  g.add(spire);
-  // long banners down the donjon and the hall
-  for (const [x, z, y, h, col] of [[-1.7, -3 + 4.45, 22, 9, '#b71c1c'], [1.7, -3 + 4.45, 22, 9, '#3a5fa8'], [-9, 7.05, 11.5, 6, '#3a5fa8'], [9, 7.05, 11.5, 6, '#b71c1c'], [-4.5, 7.05, 11.5, 6, '#e6b53c'], [4.5, 7.05, 11.5, 6, '#e6b53c']] as const) {
-    const b = new THREE.Mesh(new THREE.PlaneGeometry(1.5, h), toon(col));
-    b.position.set(x, y - h / 2, z);
-    g.add(b);
-  }
-  // windows: dark by day, warm light at night
-  const winMat = new THREE.MeshBasicMaterial({ color: 0x2f2c38 });
-  const day = new THREE.Color(0x2f2c38), night = new THREE.Color(0xffc45e);
-  const wins: THREE.BufferGeometry[] = [];
-  const winPos: number[] = [];
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) {
-    const x = -12 + i * 3, y = 4.2 + row * 3;
-    wins.push(new THREE.PlaneGeometry(0.8, 1.6).translate(x, y, 7.03));
-    winPos.push(x, y, 7.4);
-  }
-  for (let row = 0; row < 5; row++) for (let i = 0; i < 7; i++) {
-    const a = -0.9 + i * 0.3;
-    const r = 4.42, y = 6 + row * 4;
-    const pl = new THREE.PlaneGeometry(0.7, 1.5).rotateY(a).translate(Math.sin(a) * r, y + 1.2, -3 + Math.cos(a) * r);
-    wins.push(pl);
-    winPos.push(Math.sin(a) * (r + 0.4), y + 1.2, -3 + Math.cos(a) * (r + 0.4));
-  }
-  const w = new THREE.Mesh(mergeAll(wins), winMat);
-  w.userData.noOutline = true;
-  g.add(w);
-  const wg = glowPoints(winPos, winPos.map(() => 0xffb85a), 2.4);
-  g.add(wg);
-  for (const m of [terrace, hall, hallRoof]) outline(m, 0.03); // not the towers: their geometry is translated, the hull would float
-  shadows(g, true, false);
-  g.userData.tick = (t: number) => {
-    winMat.color.copy(day).lerp(night, nightLevel.value);
-    wg.userData.tick(t);
-  };
-  return g;
-}
-
-function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // a tiny merge (no index, positions only): the window planes share one material
-  const pos: number[] = [];
-  for (const geo of list) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    pos.push(...(g.getAttribute('position').array as Float32Array));
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  return out;
 }
 
 // ---------------------------------------------------------------- festival lights
@@ -355,39 +259,114 @@ function festival(map: GameMap): THREE.Group {
   if (mon) {
     const cx = mon.x + 3, cz = mon.y + 3;
     const top = new THREE.Vector3(cx, 8.6, cz);
+    const cloth = ['#b71c1c', '#3a5fa8'].map((c) => {
+      const m = toon(c).clone();
+      m.side = THREE.DoubleSide;
+      return m;
+    });
+    // (meshes placed by position, not by translating the geometry: the outline hull grows from the origin)
+    const pole0 = new THREE.Group();
+    const at = (m: THREE.Mesh, y: number) => (m.position.y = y, pole0.add(m));
+    at(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 6.4, 8), toon('#e6b53c')), 3.2);
+    at(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.3, 8), toon('#bfb7a6')), 0.15);
+    at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#e6b53c')), 6.5);
+    outline(pole0, 0.015);
+    shadows(pole0);
+    compact(pole0);
+    const poles: THREE.Group[] = [];
     for (const p of map.objects) {
       if (p.kind !== 'flagpole') continue;
-      const pole = new THREE.Group();
+      const pole = pole0.clone();
       pole.position.set(p.x + 0.5, 0, p.y + 0.5);
-      // (meshes placed by position, not by translating the geometry: the outline hull grows from the origin)
-      const at = (m: THREE.Mesh, y: number) => (m.position.y = y, pole.add(m));
-      at(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 6.4, 8), toon('#e6b53c')), 3.2);
-      at(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.3, 8), toon('#bfb7a6')), 0.15);
-      at(new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), toon('#e6b53c')), 6.5);
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.9).translate(0.52, 0, 0), toon(p.color % 2 ? '#3a5fa8' : '#b71c1c'));
-      (flag.material as THREE.Material).side = THREE.DoubleSide;
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.9).translate(0.52, 0, 0), cloth[p.color % 2]);
       flag.position.y = 5.0;
       flag.name = 'flag';
       flag.userData.noOutline = true;
+      flag.castShadow = true;
       pole.add(flag);
-      outline(pole, 0.015);
-      shadows(pole);
       g.add(pole);
+      poles.push(pole);
       const a = new THREE.Vector3(p.x + 0.5, 6.2, p.y + 0.5);
       const from = pos.length;
       string(a, top, 0.9, 0.42, pos, cols, k++);
       wireOf(pos, from, a, top, wires);
     }
+    instanceProps(g, poles);
   }
   if (pos.length) g.add(bulbs(pos, cols, wires));
   return g;
 }
 
+/** Lanterns hung across the avenues from house to house, and between lamp posts that stand near each other. */
+function streetLanterns(map: GameMap, y: number, cols: number[]): THREE.Group | null {
+  const at = new Uint8Array(map.w * map.h);
+  for (const o of map.objects) if (o.kind === 'building') for (let j = o.y; j < o.y + o.h; j++) for (let i = o.x; i < o.x + o.w; i++) at[j * map.w + i] = 1;
+  const pos: number[] = [], col: number[] = [], wires: number[] = [];
+  const hang = (a: THREE.Vector3, b: THREE.Vector3, sag: number) => {
+    const from = pos.length, n = Math.max(2, Math.round(a.distanceTo(b) / 0.95));
+    for (let i = 1; i < n; i++) {
+      const p = a.clone().lerp(b, i / n);
+      p.y -= Math.sin((i / n) * Math.PI) * sag;
+      pos.push(p.x, p.y, p.z);
+      col.push(cols[(pos.length / 3) % cols.length]);
+    }
+    wireOf(pos, from, a, b, wires);
+  };
+  const C = map.w / 2;
+  const wall = (x: number, z: number, dx: number, dz: number) => {
+    for (let i = 0; i < 6; i++) if (at[(z + dz * i) * map.w + x + dx * i]) return i;
+    return -1;
+  };
+  for (let i = 5; i < map.w - 5; i += 4) {
+    for (const [x, z, dx, dz] of [[C, i, 1, 0], [i, C, 0, 1]]) {
+      const l = wall(x - dx, z - dz, -dx, -dz), r = wall(x, z, dx, dz);
+      if (l < 0 || r < 0) continue;
+      hang(new THREE.Vector3(x - dx * l + dz * 0.5, y, z - dz * l + dx * 0.5), new THREE.Vector3(x + dx * r + dz * 0.5, y, z + dz * r + dx * 0.5), 0.5);
+    }
+  }
+  const lamps = map.objects.filter((o) => o.kind === 'lamp');
+  const clear = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+    for (let t = 0.1; t < 0.95; t += 0.1) if (at[Math.floor(a.y + 0.5 + (b.y - a.y) * t) * map.w + Math.floor(a.x + 0.5 + (b.x - a.x) * t)]) return false;
+    return true;
+  };
+  lamps.forEach((a, i) => {
+    const near = lamps.slice(i + 1).map((b) => ({ b, d: Math.hypot(a.x - b.x, a.y - b.y) })).filter((n) => n.d > 3 && n.d < 7.5).sort((p, q) => p.d - q.d);
+    for (const { b } of near.slice(0, 2)) if (clear(a, b)) hang(new THREE.Vector3(a.x + 0.5, 2.3, a.y + 0.5), new THREE.Vector3(b.x + 0.5, 2.3, b.y + 0.5), 0.35);
+  });
+  return pos.length ? bulbs(pos, col, wires, 0.13, 1.7) : null;
+}
+
+/** เมืองคีย์มนตรา: paper lanterns drifting over the streets by magic, in three slow waves. */
+function floatingLanterns(map: GameMap): THREE.Group {
+  const g = new THREE.Group();
+  const cols = [0xffe2a0, 0xd9b8ff, 0x9fe4ff];
+  const C = map.w / 2;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const open: [number, number][] = [];
+  for (let y = 6; y < map.h - 6; y++) for (let x = 6; x < map.w - 6; x++) {
+    const k = map.ground[y][x];
+    if ((k === G.Cobble || k === G.Plaza) && Math.hypot(x - C, y - C) > 6) open.push([x, y]);
+  }
+  for (let w = 0; w < 3; w++) {
+    const pos: number[] = [], col: number[] = [];
+    for (let i = 0; i < 80; i++) {
+      const [x, y] = open[Math.floor(rnd() * open.length)];
+      pos.push(x + rnd(), 3.4 + rnd() * 5, y + rnd());
+      col.push(cols[(i + w) % 3]);
+    }
+    const b = bulbs(pos, col, [], 0.17, 2.4);
+    b.userData.tick = (t: number) => b.position.set(Math.sin(t * 0.21 + w * 2.1) * 0.9, Math.sin(t * 0.5 + w * 2.1) * 0.45, Math.cos(t * 0.17 + w) * 0.9);
+    g.add(b);
+  }
+  return g;
+}
+
 /** Warm light in the house windows at night: a glow either side of the door, one row per storey. */
 function windowLights(map: GameMap): THREE.Points | null {
-  const pos: number[] = [];
+  const pos: number[] = [], cols: number[] = [];
   for (const o of map.objects) {
-    if (o.kind !== 'building' || o.style) continue;
+    if (o.kind !== 'building') continue;
     const face = o.face ?? 0;
     const cx = o.x + o.w / 2, cz = o.y + o.h / 2;
     const along = face === 0 || face === 2 ? o.w : o.h;
@@ -398,22 +377,26 @@ function windowLights(map: GameMap): THREE.Points | null {
       for (const s of [-0.3, 0.3]) {
         const d = s * along;
         pos.push(cx + nx * out + tx * d, 1.6 + f * 1.6, cz + nz * out + tz * d);
+        cols.push(o.style === 'magic' ? (s < 0 ? 0xb98cff : 0xffc46a) : 0xffb24f);
       }
     }
   }
   if (!pos.length) return null;
-  return glowPoints(pos, pos.filter((_, i) => i % 3 === 0).map(() => 0xffb24f), 1.6);
+  return glowPoints(pos, cols, 1.6);
 }
 
-/** Everything grand for the town, or null on other maps. */
+/** The lights of the three cities (null on other maps). */
 export function buildGrandTown(map: GameMap): THREE.Group | null {
-  if (map.id !== 'town') return null;
+  if (map.id !== 'town' && map.id !== 'desert' && map.id !== 'magic') return null;
   const g = new THREE.Group();
   g.name = 'grand-town';
-  const keep = royalKeep(map);
-  if (keep) g.add(keep);
-  g.add(festival(map));
-  const wl = windowLights(map);
-  if (wl) g.add(wl);
+  const add = (o: THREE.Object3D | null) => o && g.add(o);
+  if (map.id === 'town') add(festival(map));
+  if (map.id === 'desert') add(streetLanterns(map, 3.3, [0xff9a3c, 0x35c8c0, 0xffd36a, 0xe8506a]));
+  if (map.id === 'magic') {
+    add(streetLanterns(map, 3.6, [0xd9b8ff, 0x9fe4ff, 0xffe2a0]));
+    add(floatingLanterns(map));
+  }
+  add(windowLights(map));
   return g;
 }

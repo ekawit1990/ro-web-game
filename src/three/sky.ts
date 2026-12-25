@@ -510,11 +510,14 @@ export class Atmosphere {
   private dome: THREE.Mesh;
   private skyU: Record<string, THREE.IUniform>;
   private backdrop = new THREE.Group();
-  private haze = { value: new THREE.Color() };
+  /** The horizon colour right now; the giants outside the map fade into it too. */
+  readonly haze = { value: new THREE.Color() };
   private hazeK = { value: 0.3 };
   private rain?: THREE.Points;
   private always?: THREE.Points;
   private lampGlow?: THREE.Points;
+  /** The horizon is on screen (the camera isn't looking down at the ground). */
+  skyInView = false;
   private look: SkyLook;
   private dayHor: THREE.Color;
   private t = 0;
@@ -625,6 +628,7 @@ export class Atmosphere {
     camera.getWorldDirection(this.dir);
     const topDeg = THREE.MathUtils.radToDeg(Math.asin(this.dir.y)) + (cam.fov ?? 40) / 2;
     const sky = topDeg > -3;
+    this.skyInView = sky;
     this.dome.visible = sky;
     this.backdrop.visible = sky;
     this.dome.position.copy(camera.position);

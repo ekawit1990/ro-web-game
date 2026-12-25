@@ -14,7 +14,7 @@ const WALL_H = 2.6;
 const ROOF = '#4f6fa8';
 /** Set by buildFortress: the desert town's walls are warm sandstone with domed towers. */
 let sandy = false;
-const stoneMat = () => {
+export const stoneMat = () => {
   const m = toon('#ffffff', { map: stone() });
   if (sandy) m.color.set('#f0cf98');
   return m;
@@ -82,7 +82,7 @@ function windowed() {
 }
 
 /** Box-maps UVs from world-space positions, so stone courses run on across merged pieces. */
-function boxUV(geo: THREE.BufferGeometry, k = 0.5) {
+export function boxUV(geo: THREE.BufferGeometry, k = 0.5) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.computeVertexNormals();
   const p = g.attributes.position, n = g.attributes.normal;

@@ -1354,6 +1354,14 @@ export class Hud implements WorldHooks {
         c.beginPath();
         c.arc(o.x * s, o.y * s, o.r * s * 0.2, 0, Math.PI * 2);
         c.fill();
+      } else if (o.kind === 'landmark') {
+        c.fillStyle = '#e8b84a';
+        c.fillRect(o.x * s, o.y * s, o.w * s, o.h * s);
+      } else if (o.kind === 'monument') {
+        c.fillStyle = '#7fe8ff';
+        c.beginPath();
+        c.arc((o.x + 3) * s, (o.y + 3) * s, 3 * s, 0, Math.PI * 2);
+        c.fill();
       } else if (o.kind === 'crystal' || o.kind === 'grave' || o.kind === 'pillar') {
         c.fillStyle = o.kind === 'crystal' ? '#7fe8ff' : '#a8a49a';
         c.fillRect(o.x * s, o.y * s, s, s);

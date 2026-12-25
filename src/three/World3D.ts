@@ -4,6 +4,7 @@ import type { Room } from '@colyseus/sdk';
 import { CLASSES, CROWD_MAX, ClassKey, ELEMENTS, ITEMS, monsterElement, MAX_LEVEL, MONSTERS, MONSTER_SKILLS, SKILLS, SPAWNS, canUseSkill, isBuffSkill, skillPower, skillSp, skillCooldown, skillsOf, targetsGround, targetsMonster, targetsPlayer, outfitOf, vrmHatOf, WAVE_FALL_MS } from '../data';
 import { findPath, GameMap, Npc, THEMES, isLava, walkable } from '../game/maps';
 import { Atmosphere } from './sky';
+import { Landmarks } from './landmarks';
 import type { Session } from '../game/session';
 import { escapeHtml } from '../ui/screens';
 import { MONSTER_RELEASE_MS, MonsterAnim, type MonsterAnimator, leanToCamera, preloadMonsters, tickMonsterDeform, upgradeMonster } from './monsters';
@@ -255,6 +256,7 @@ export class World3D {
   private sun = new THREE.DirectionalLight(0xffffff, 2.2);
   /** Sky, scenery outside the map, day/night and weather (sky.ts). */
   atmo: Atmosphere | null = null;
+  private landmarks: Landmarks | null = null;
   /** Low camera (see the sky and the horizon), toggled by the camera button, remembered per device. */
   lowCam = localStorage.getItem('ml-lowcam') === '1';
   private camFree = 12;
@@ -484,6 +486,7 @@ export class World3D {
     this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     this.atmo = new Atmosphere(this.scene, this.map, this.sun, hemi, mood, far, (e) => (renderer!.toneMappingExposure = e));
+    this.landmarks = new Landmarks(this.scene, this.map, this.atmo.haze.value);
     if (!PHONE && !lite) {
       for (let i = 0; i < 3; i++) {
         const l = new THREE.PointLight(0xffffff, 0, 9, 1.6);
@@ -1692,6 +1695,7 @@ export class World3D {
     this.frustum.setFromProjectionMatrix(this.viewProj);
     if (this.frameNo % 10 === 0) this.cullScenery();
     this.atmo?.update(dt, this.camera, this.camTarget);
+    this.landmarks?.update(this.camera, !!this.atmo?.skyInView, t);
     this.tickEpic(dt);
     if (composer && !lite && this.glowAmt > 0.01) {
       composer.render.scene = this.scene;
