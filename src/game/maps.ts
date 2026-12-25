@@ -21,6 +21,10 @@ export type Obj =
   | { kind: 'bench'; x: number; y: number }
   | { kind: 'lamp'; x: number; y: number }
   | { kind: 'fountain'; x: number; y: number }
+  /** The grand town's centrepiece (grandTown.ts): a 6 x 6 tiered fountain under a tall music spire. */
+  | { kind: 'monument'; x: number; y: number }
+  /** A tall flag pole on the grand plaza, strung with festival bulbs to the monument. */
+  | { kind: 'flagpole'; x: number; y: number; color: number }
   | { kind: 'crate'; x: number; y: number }
   | { kind: 'banner'; x: number; y: number; color: number }
   | { kind: 'rock'; x: number; y: number }
@@ -54,7 +58,9 @@ export type Obj =
   | { kind: 'gazebo'; x: number; y: number }
   /** อเวจี: a jagged bone-and-obsidian spike; the reaper's blood circle with skulls round it. */
   | { kind: 'spike'; x: number; y: number; s: number }
-  | { kind: 'bloodcircle'; x: number; y: number; r: number };
+  | { kind: 'bloodcircle'; x: number; y: number; r: number }
+  /** A big music-themed set piece on a w x h lot (2026-12-25): `id` picks the model, see NEAR in landmarks.ts. */
+  | { kind: 'landmark'; id: string; x: number; y: number; w: number; h: number };
 
 export interface Npc {
   /** 'warper' = บูรพา: paid warps between towns and the account-wide storage. */
@@ -153,7 +159,7 @@ function free(m: GameMap, x: number, y: number, w = 1, h = 1) {
 // ---------------------------------------------------------------- town
 
 /** The town is walled, with a gate in the middle of every side; the wild maps hang off those gates. */
-export const TOWN_SIZE = 96;
+export const TOWN_SIZE = 128; // 2026-12-24 grand town (was 96)
 const TC = TOWN_SIZE / 2; // centre line: avenues, gates and the fountain all sit on it
 
 /** What a town tile is for. */
@@ -169,7 +175,8 @@ function buildTown(): GameMap {
     block(m, Math.floor(o.x), Math.floor(o.y), w, h);
   };
   const gate = (i: number) => i >= C - 2 && i < C + 2; // the 4-tile opening in each wall
-  const castle = { x: 30, y: 2, w: 36, h: 13, door: 6 }; // two wings either side of the north avenue
+  const square = { x: C + 13, y: C + 11, w: 16, h: 15 }; // south-east of the plaza, the stage at its north end
+  const castle = { x: C - 22, y: 2, w: 44, h: 15, door: 6 }; // two wings either side of the north avenue
 
   // ---- zones, after the reference: walls, a castle on the north wall, a round plaza in the middle,
   // a cross of wide avenues, diagonals out to the corners, a lane ringing the inner blocks
@@ -182,11 +189,12 @@ function buildTown(): GameMap {
       if (x < 2 || y < 2 || x >= N - 2 || y >= N - 2) z = (x < 2 || x >= N - 2) && gate(y) || (y < 2 || y >= N - 2) && gate(x) ? Z.Street : Z.Wall;
       else if (y < castle.y + castle.h && x >= castle.x && x < castle.x + castle.w && a >= castle.door / 2) z = Z.Castle;
       else if (x < 5 || y < 5 || x >= N - 5 || y >= N - 5) z = Z.Street; // ring road inside the walls
-      else if (y < 23 && x >= castle.x && x < castle.x + castle.w) z = Z.Street; // castle forecourt
-      else if (a < 3 || b < 3) z = Z.Street; // avenues
-      else if (o <= 10.5) z = Z.Street; // the plaza
-      else if (o >= 23 && o < 26) z = Z.Street; // lane round the inner blocks
-      else if (Math.abs(a - b) < 2.9) z = Z.Street; // diagonals to the corners
+      else if (y < 31 && x >= castle.x && x < castle.x + castle.w) z = Z.Street; // castle forecourt
+      else if (a < 4 || b < 4) z = Z.Street; // avenues, 8 tiles wide
+      else if (o <= 15.5) z = Z.Street; // the plaza
+      else if (x >= square.x && x < square.x + square.w && y >= square.y && y < square.y + square.h) z = Z.Street; // the concert square
+      else if (o >= 32 && o < 35) z = Z.Street; // lane round the inner blocks
+      else if (Math.abs(a - b) < 3.4) z = Z.Street; // diagonals to the corners
       zone[y][x] = z;
       if (z === Z.Street) m.ground[y][x] = G.Plaza;
     }
@@ -207,7 +215,7 @@ function buildTown(): GameMap {
     }
   }
   for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) if (dist[y][x] >= 7) m.ground[y][x] = rnd() < 0.3 ? G.Grass2 : G.Grass;
+    for (let x = 0; x < N; x++) if (dist[y][x] >= 5) m.ground[y][x] = rnd() < 0.3 ? G.Grass2 : G.Grass;
   }
 
   // ---- walls, towers and the castle
@@ -217,7 +225,7 @@ function buildTown(): GameMap {
   ]) put({ kind: 'wall', x, y, w, h }, w, h);
   const tower = (x: number, y: number, s: number) => put({ kind: 'tower', x, y, s }, s, s);
   for (const [x, y] of [[0, 0], [N - 4, 0], [0, N - 4], [N - 4, N - 4]]) tower(x, y, 4);
-  for (const t of [21, N - 24]) {
+  for (const t of [21, 42, N - 45, N - 24]) {
     if (t + 3 <= castle.x || t >= castle.x + castle.w) tower(t, 0, 3);
     tower(t, N - 3, 3);
     tower(0, t, 3);
@@ -235,14 +243,20 @@ function buildTown(): GameMap {
   block(m, C + castle.door / 2, castle.y, castle.w / 2 - castle.door / 2, castle.h);
 
   // ---- fountain, NPCs and the market on the plaza
-  m.objects.push({ kind: 'fountain', x: C - 1.5, y: C - 1.5 });
-  block(m, C - 2, C - 2, 4, 4);
+  // the concert square: the stage faces south (towards the camera), lamps and banners down its sides
+  put({ kind: 'landmark', id: 'stage', x: square.x + 4, y: square.y + 1, w: 10, h: 5 }, 10, 5);
+  for (const [x, y] of [[square.x + 15, square.y + 7], [square.x + 15, square.y + 12]]) put({ kind: 'lamp', x, y });
+  put({ kind: 'banner', x: square.x + 3, y: square.y + 6, color: 0 });
+  put({ kind: 'banner', x: square.x + 14, y: square.y + 6, color: 1 });
+  // 2026-12-24: the old fountain grew into the grand monument (grandTown.ts), 6 x 6 tiles
+  m.objects.push({ kind: 'monument', x: C - 3, y: C - 3 });
+  block(m, C - 3, C - 3, 6, 6);
   m.npcs = [
     { id: 'shop', name: 'ร้านของใช้ ป้ามะลิ', x: C - 6, y: C - 6, look: { gender: 'f', hair: 3, hair_color: 0, face: 1, body: '#e7a33e' } },
     { id: 'weapons', name: 'ร้านเครื่องดนตรี ลุงบุญ', x: C + 5, y: C - 6, look: { gender: 'm', hair: 1, hair_color: 7, face: 2, body: '#795548' } },
-    { id: 'healer', name: 'ครูเพลงใจดี', x: C - 1, y: C - 4, look: { gender: 'f', hair: 4, hair_color: 7, face: 0, body: '#ffffff' } },
+    { id: 'healer', name: 'ครูเพลงใจดี', x: C - 1, y: C - 5, look: { gender: 'f', hair: 4, hair_color: 7, face: 0, body: '#ffffff' } },
     { id: 'guide', name: 'ไกด์ประจำเมือง', x: C + 3, y: C + 6, look: { gender: 'm', hair: 0, hair_color: 3, face: 3, body: '#3949ab' } },
-    { ...BURAPA, x: C + 1, y: C + 3 },
+    { ...BURAPA, x: C + 1, y: C + 4 },
     { id: 'refiner', name: 'ช่างจูน ตีบวก', x: C - 4, y: C + 6, look: { gender: 'm', hair: 4, hair_color: 1, face: 1, body: '#5d4037' } },
     { id: 'uncard', name: 'ช่างถอดการ์ด', x: C - 7, y: C + 6, look: { gender: 'f', hair: 5, hair_color: 4, face: 2, body: '#00897b' } },
     { id: 'reset', name: 'ครูเริ่มใหม่ (รีเซ็ตค่า)', x: C + 8, y: C + 6, look: { gender: 'f', hair: 6, hair_color: 6, face: 1, body: '#8e24aa' } },
@@ -250,7 +264,7 @@ function buildTown(): GameMap {
   for (const n of m.npcs) block(m, n.x, n.y);
   let color = 0;
   for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    for (const [a, b] of [[8, 4], [4, 8]]) {
+    for (const [a, b] of [[11, 5], [5, 11]]) {
       const x = C + sx * a - 1, y = C + sy * b - 1;
       if (!free(m, x - 1, y - 1, 4, 4)) continue;
       put({ kind: 'stall', x, y, color: color++ % 4 }, 2, 2);
@@ -258,26 +272,31 @@ function buildTown(): GameMap {
       if (free(m, gx, gy)) put({ kind: 'goods', x: gx, y: gy });
     }
   }
-  for (const [x, y] of [[C - 4, C - 4], [C + 3, C - 4], [C - 4, C + 3], [C + 3, C + 3]]) if (free(m, x, y)) put({ kind: 'bench', x, y });
-  for (const [x, y] of [[C - 10, C - 4], [C + 9, C - 4], [C - 10, C + 3], [C + 9, C + 3], [C - 4, C - 10], [C + 3, C - 10], [C - 4, C + 9], [C + 3, C + 9]]) {
+  for (let i = 0; i < 8; i++) {
+    const t = (i / 8 + 1 / 16) * Math.PI * 2;
+    const x = Math.floor(C + Math.sin(t) * 13), y = Math.floor(C + Math.cos(t) * 13);
+    if (free(m, x, y)) put({ kind: 'flagpole', x, y, color: i });
+  }
+  for (const [x, y] of [[C - 5, C - 5], [C + 4, C - 5], [C - 5, C + 4], [C + 4, C + 4]]) if (free(m, x, y)) put({ kind: 'bench', x, y });
+  for (const [x, y] of [[C - 14, C - 5], [C + 13, C - 5], [C - 14, C + 4], [C + 13, C + 4], [C - 5, C - 14], [C + 4, C - 14], [C - 5, C + 13], [C + 4, C + 13]]) {
     if (free(m, x, y)) put({ kind: 'planter', x, y });
   }
 
   // ---- street furniture: lamps and banners down the avenues, a tree-lined approach to the castle
   for (let t = 6; t < N - 6; t += 7) {
-    for (const side of [C - 4, C + 3]) {
+    for (const side of [C - 5, C + 4]) {
       for (const [x, y] of [[side, t], [t, side]]) {
-        if (oct(Math.abs(x + 0.5 - C), Math.abs(y + 0.5 - C)) < 12 || y < 23 && x >= castle.x && x < castle.x + castle.w) continue;
+        if (oct(Math.abs(x + 0.5 - C), Math.abs(y + 0.5 - C)) < 17 || y < 31 && x >= castle.x && x < castle.x + castle.w) continue;
         if (free(m, x, y) && zone[y][x] === Z.Block) put({ kind: 'lamp', x, y });
       }
     }
   }
-  for (let y = 24; y < C - 12; y += 3) for (const x of [C - 4, C + 3]) if (free(m, x, y) && zone[y][x] === Z.Block) put({ kind: 'planter', x, y });
-  for (const [x, y, w, h] of [[castle.x + 2, 17, 8, 1], [castle.x + 2, 20, 8, 1], [C + 7, 17, 8, 1], [C + 7, 20, 8, 1]]) put({ kind: 'hedge', x, y, w, h }, w, h);
-  for (const [x, y, c] of [[C - 4, 16, 0], [C + 3, 16, 1], [C - 3, 6, 1], [C + 2, 6, 0], [C - 3, N - 6, 0], [C + 2, N - 6, 1], [5, C - 3, 0], [5, C + 2, 1], [N - 6, C - 3, 1], [N - 6, C + 2, 0]]) {
+  for (let y = 32; y < C - 17; y += 3) for (const x of [C - 5, C + 4]) if (free(m, x, y) && zone[y][x] === Z.Block) put({ kind: 'planter', x, y });
+  for (const [x, y, w, h] of [[castle.x + 3, 21, 11, 1], [castle.x + 3, 27, 11, 1], [C + 8, 21, 11, 1], [C + 8, 27, 11, 1]]) put({ kind: 'hedge', x, y, w, h }, w, h);
+  for (const [x, y, c] of [[C - 5, 18, 0], [C + 4, 18, 1], [C - 5, 6, 1], [C + 4, 6, 0], [C - 5, N - 6, 0], [C + 4, N - 6, 1], [5, C - 5, 0], [5, C + 4, 1], [N - 6, C - 5, 1], [N - 6, C + 4, 0]]) {
     if (free(m, x, y)) put({ kind: 'banner', x, y, color: c });
   }
-  for (const [x, y] of [[C + 4, C + 13], [N - 7, C + 4], [C - 5, C + 13]]) if (free(m, x, y)) put({ kind: 'sign', x, y });
+  for (const [x, y] of [[C + 5, C + 17], [N - 7, C + 5], [C - 6, C + 17]]) if (free(m, x, y)) put({ kind: 'sign', x, y });
 
   // ---- houses: fronts on the street, a one-tile alley between neighbours, gardens behind
   const house = new Set<number>();
@@ -293,10 +312,11 @@ function buildTown(): GameMap {
       const face = [[0, 1], [1, 0], [0, -1], [-1, 0]].findIndex(([dx, dy]) => zone[y + dy]?.[x + dx] === Z.Street);
       if (face < 0) continue;
       const far = Math.max(Math.abs(x - C), Math.abs(y - C)) > 26; // outer blocks get the bigger houses
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 5; k++) {
         // 2026-12-06: houses at life size next to a 1.55-tile character (were 3-7 tiles, door lower than a head)
-        const len = 6 + Math.floor(rnd() * (far ? 4 : 3)) - k; // along the street
-        const dep = 6 + Math.floor(rnd() * 3) - (k >> 1); // back from it
+        // 2026-12-25: a size up again, the 128-tile town looked bare
+        const len = 7 + Math.floor(rnd() * (far ? 4 : 3)) - k; // along the street
+        const dep = 7 + Math.floor(rnd() * 3) - (k >> 1); // back from it
         if (len < 5 || dep < 5) break;
         const [bx, by, bw, bh] = face === 0 ? [x, y - dep + 1, len, dep] : face === 2 ? [x, y, len, dep] : face === 1 ? [x - dep + 1, y, dep, len] : [x, y, dep, len];
         if (!fits(bx, by, bw, bh)) continue;
@@ -311,9 +331,10 @@ function buildTown(): GameMap {
     for (let x = 2; x < N - 2; x++) {
       if (zone[y][x] !== Z.Block || !free(m, x - 1, y - 1, 3, 3)) continue;
       const r = rnd();
-      if (dist[y][x] >= 7 && r < 0.16) put({ kind: 'tree', x, y, big: rnd() < 0.5 });
-      else if (dist[y][x] >= 3 && r < 0.012) put({ kind: 'crate', x, y });
-      else if (dist[y][x] >= 7 && r < 0.2) put({ kind: 'bench', x, y });
+      if (dist[y][x] >= 5 && r < 0.17) put({ kind: 'tree', x, y, big: rnd() < 0.5 });
+      else if (dist[y][x] >= 2 && r < 0.03) put({ kind: 'crate', x, y });
+      else if (dist[y][x] >= 2 && dist[y][x] < 5 && r < 0.1) put({ kind: 'planter', x, y });
+      else if (dist[y][x] >= 5 && r < 0.21) put({ kind: 'bench', x, y });
     }
   }
 
@@ -323,7 +344,7 @@ function buildTown(): GameMap {
     { x: C - 1, y: N - 2, to: 'canyon', toX: WILD / 2 + 0.5, toY: 3.5, label: 'หุบผาร็อค (Lv 12+)' },
     { x: C - 1, y: 1, to: 'snow', toX: WILD / 2 + 0.5, toY: WILD - 3.5, label: 'ยอดเขาหิมะโซปราโน (Lv 26+)' },
   ];
-  m.spawn = { x: C + 0.5, y: C + 7.5 };
+  m.spawn = { x: C + 0.5, y: C + 9.5 };
   return m;
 }
 
@@ -422,8 +443,25 @@ function buildDesert(): GameMap {
   }
   let color = 0;
   for (const x of [C - 13, C - 9, C + 5]) put({ kind: 'stall', x, y: C + 15, color: color++ % 4 }, 2, 2);
-  for (const [x, y] of [[C - 11, C + 17], [C + 7, C + 17]]) if (free(m, x, y)) put({ kind: 'goods', x, y });
+  for (const [x, y] of [[C - 7, C + 17], [C + 7, C + 17]]) if (free(m, x, y)) put({ kind: 'goods', x, y });
   for (const [x, y, c] of [[C - 4, 6, 0], [C + 3, 6, 1], [C - 4, C - PROM - 1, 1], [C + 3, C - PROM - 1, 0]]) if (free(m, x, y)) put({ kind: 'banner', x, y, color: c });
+
+  // 2026-12-25: four obelisks at the corners of the moat and lamps along its edge, strung with lanterns (grandTown.ts)
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    const x = C + sx * (PROM - 1.5) - 1.5, y = C + sy * (PROM - 1.5) - 1.5;
+    m.objects = m.objects.filter((o) => {
+      const near = o.kind === 'tree' && Math.abs(o.x - x - 1) < 6 && Math.abs(o.y - y - 1) < 6; // palms would close the way round
+      if (near) m.blocked[o.y][o.x] = false;
+      return !near;
+    });
+    put({ kind: 'landmark', id: 'obelisk', x, y, w: 3, h: 3 }, 3, 3);
+  }
+  for (let i = -11; i <= 11; i += 5.5) {
+    for (const [x, y] of [[C + i, C - MOAT - 1], [C + i, C + MOAT], [C - MOAT - 1, C + i], [C + MOAT, C + i]].map((p) => p.map(Math.floor))) {
+      if (Math.abs(x + 0.5 - C) < 3 || Math.abs(y + 0.5 - C) < 3) continue;
+      if (free(m, x, y)) put({ kind: 'lamp', x, y });
+    }
+  }
 
   // ---- flat-roofed houses, fronts on the street, yards behind
   const dist: number[][] = zone.map((row) => row.map((z) => (z === Z.Block ? Infinity : 0)));
@@ -1118,6 +1156,10 @@ function buildRuins(id = 'ruins', name = 'เมืองปราสาทร�
   m.objects.push({ kind: 'grave', x: C - 1, y: C + 3 });
   block(m, C - 1, C + 3);
 
+  // 2026-12-25: a set piece east of the square: a giant broken harp, or a drum of bones in the ghost town
+  if (id === 'ghosttown') put({ kind: 'landmark', id: 'bonedrum', x: C + 15, y: C + 5, w: 7, h: 7 }, 7, 7);
+  else put({ kind: 'landmark', id: 'brokenharp', x: C + 15, y: C + 5, w: 6, h: 6 }, 6, 6);
+
   // roofless houses in the blocks between the avenues and the lanes
   for (let tries = 0; tries < 900; tries++) {
     const w = 3 + Math.floor(rnd() * 4), h = 3 + Math.floor(rnd() * 3);
@@ -1212,7 +1254,7 @@ function buildArena(): GameMap {
     put({ kind: 'rock', x, y });
     i++;
   }
-  m.portals = [{ x: C - 1, y: N - 2, to: 'town', toX: TC + 0.5, toY: TC + 7.5, label: 'กลับเมืองเมโลเดีย' }];
+  m.portals = [{ x: C - 1, y: N - 2, to: 'town', toX: TC + 0.5, toY: TC + 9.5, label: 'กลับเมืองเมโลเดีย' }];
   m.spawn = { x: C, y: N - 4.5 };
   return m;
 }
@@ -1293,7 +1335,7 @@ function buildCastle(): GameMap {
     put({ kind: 'tree', x, y, big: rnd() < 0.4 });
     i++;
   }
-  m.portals = [{ x: C - 1, y: N - 2, to: 'town', toX: TC + 0.5, toY: TC + 7.5, label: 'กลับเมืองเมโลเดีย' }];
+  m.portals = [{ x: C - 1, y: N - 2, to: 'town', toX: TC + 0.5, toY: TC + 9.5, label: 'กลับเมืองเมโลเดีย' }];
   m.spawn = { x: C, y: N - 4.5 };
   flipY(m);
   return m;
@@ -1375,6 +1417,89 @@ function addGateBurapas(m: GameMap) {
   }
 }
 
+/** Where each map's set piece goes: the first free lot near `at`. `n` of them, spread round the map's middle. */
+const LANDMARKS: Record<string, { id: string; w: number; h: number; at: [number, number][] }> = {
+  field: { id: 'windmill', w: 7, h: 7, at: [[34, 32], [66, 24]] },
+  forest: { id: 'mushrooms', w: 7, h: 7, at: [[34, 30], [58, 56]] },
+  marsh: { id: 'bell', w: 7, h: 6, at: [[52, 30]] },
+  canyon: { id: 'totem', w: 7, h: 7, at: [[32, 30], [58, 54]] },
+  snow: { id: 'harp', w: 7, h: 6, at: [[32, 32]] },
+  volcano: { id: 'irontotem', w: 7, h: 7, at: [[32, 28], [30, 62]] },
+  inferno: { id: 'irontotem', w: 7, h: 7, at: [[54, 34], [30, 50]] },
+  beach: { id: 'conch', w: 7, h: 6, at: [[44, 28]] },
+  cove: { id: 'wreck', w: 8, h: 7, at: [[34, 36]] },
+  cave: { id: 'crystals', w: 7, h: 6, at: [[32, 32], [54, 54]] },
+  deadwood: { id: 'clock', w: 7, h: 7, at: [[30, 28]] },
+};
+
+/**
+ * Stands a map's set pieces (2026-12-25) after everything else, so the rest of the map stays where it was. A lot
+ * takes the place of trees, rocks and the like, but never touches a path, water or a gate, and must not cut
+ * anything off: `reach` (tiles you can walk to from the spawn) may only shrink by the lot itself.
+ */
+function addLandmarks(m: GameMap) {
+  const spec = LANDMARKS[m.id];
+  if (!spec) return;
+  const { id, w, h } = spec;
+  const SOFT = new Set<Obj['kind']>(['tree', 'rock', 'crystal', 'grave']);
+  const inLot = (o: Obj, x: number, y: number, pad = 0) => o.x >= x - pad && o.x < x + w + pad && o.y >= y - pad && o.y < y + h + pad;
+  const reach = () => {
+    const seen = new Uint8Array(m.w * m.h);
+    const q = [Math.floor(m.spawn.y) * m.w + Math.floor(m.spawn.x)];
+    seen[q[0]] = 1;
+    for (let i = 0; i < q.length; i++) {
+      const x = q[i] % m.w, y = (q[i] / m.w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy, k = ny * m.w + nx;
+        if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[k] || m.blocked[ny][nx]) continue;
+        seen[k] = 1;
+        q.push(k);
+      }
+    }
+    return seen;
+  };
+  const fits = (x: number, y: number) => {
+    if (x < 4 || y < 4 || x + w > m.w - 4 || y + h > m.h - 4) return false;
+    for (let j = y - 2; j < y + h + 2; j++) for (let i = x - 2; i < x + w + 2; i++) {
+      const g = m.ground[j][i];
+      if (g === G.Dirt || g === G.Water || g === G.Plaza) return false;
+    }
+    if (m.objects.some((o) => !SOFT.has(o.kind) && ('w' in o ? o.x < x + w + 1 && o.x + o.w > x - 1 && o.y < y + h + 1 && o.y + o.h > y - 1 : inLot(o, x, y, 'r' in o ? 14 : 's' in o ? 5 : 1)))) return false;
+    if (m.npcs.some((n) => n.x >= x - 2 && n.x < x + w + 2 && n.y >= y - 2 && n.y < y + h + 2)) return false;
+    return !m.portals.some((p) => Math.hypot(p.x - x - w / 2, p.y - y - h / 2) < 10);
+  };
+  for (const [ax, ay] of spec.at) {
+    const before = reach();
+    const spots: { x: number; y: number; d: number }[] = [];
+    for (let y = 4; y < m.h - h - 4; y++) for (let x = 4; x < m.w - w - 4; x++) {
+      const d = Math.hypot(x + w / 2 - ax, y + h / 2 - ay);
+      if (d < 20) spots.push({ x, y, d });
+    }
+    spots.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    for (const { x, y } of spots) {
+      if (!fits(x, y)) continue;
+      const objects = m.objects, rows = m.blocked.map((r) => r.slice());
+      // clear the lot and the tile round it, so you can always walk round the outside
+      m.objects = objects.filter((o) => !(SOFT.has(o.kind) && inLot(o, x, y, 1)));
+      for (let j = y - 1; j < y + h + 1; j++) for (let i = x - 1; i < x + w + 1; i++) m.blocked[j][i] = false;
+      block(m, x, y, w, h);
+      const after = reach();
+      let cut = 0;
+      for (let k = 0; k < after.length; k++) {
+        const i = k % m.w, j = (k / m.w) | 0;
+        if (before[k] && !after[k] && !(i >= x && i < x + w && j >= y && j < y + h)) cut++;
+      }
+      if (cut) {
+        m.objects = objects;
+        m.blocked = rows;
+        continue;
+      }
+      m.objects.push({ kind: 'landmark', id, x, y, w, h });
+      break;
+    }
+  }
+}
+
 const built = new Map<string, GameMap>();
 const BUILDERS: Record<string, () => GameMap> = {
   town: buildTown, field: buildField, forest: buildForest, marsh: buildMarsh, canyon: buildCanyon, snow: buildSnow, volcano: buildVolcano,
@@ -1406,9 +1531,20 @@ export function getMap(id: string): GameMap {
       addWarNpcs(m);
     }
     addGateBurapas(m);
+    addLandmarks(m);
     built.set(id, m);
   }
   return built.get(id)!;
+}
+
+/**
+ * Where a stored position (last seen, or saved with Burapa) puts a player now. The capital grew and every map got a
+ * set piece on 2026-12-25, so an old spot can be inside a wall: those go to the spawn point, and so does the
+ * database's default position, the spawn of the old 96-tile town.
+ */
+export function standAt(m: GameMap, x: number, y: number) {
+  const old = m.id === 'town' && x === 48.5 && y === 55.5;
+  return !old && walkable(m, x, y) ? { x, y } : { x: m.spawn.x, y: m.spawn.y };
 }
 
 export function walkable(m: GameMap, x: number, y: number) {

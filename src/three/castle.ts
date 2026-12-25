@@ -14,7 +14,7 @@ const WALL_H = 2.6;
 const ROOF = '#4f6fa8';
 /** Set by buildFortress: the desert town's walls are warm sandstone with domed towers. */
 let sandy = false;
-const stoneMat = () => {
+export const stoneMat = () => {
   const m = toon('#ffffff', { map: stone() });
   if (sandy) m.color.set('#f0cf98');
   return m;
@@ -82,7 +82,7 @@ function windowed() {
 }
 
 /** Box-maps UVs from world-space positions, so stone courses run on across merged pieces. */
-function boxUV(geo: THREE.BufferGeometry, k = 0.5) {
+export function boxUV(geo: THREE.BufferGeometry, k = 0.5) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.computeVertexNormals();
   const p = g.attributes.position, n = g.attributes.normal;
@@ -125,7 +125,7 @@ function block(stoneParts: THREE.BufferGeometry[], x: number, z: number, w: numb
 }
 
 /** A round tower with a corbelled parapet and a pointed slate roof, as a group at its centre. */
-function tower(r: number, h: number, roofH = r * 1.9 + 0.6): THREE.Group {
+export function tower(r: number, h: number, roofH = r * 1.9 + 0.6): THREE.Group {
   const g = new THREE.Group();
   const s = stoneMat();
   const parts: THREE.BufferGeometry[] = [
@@ -156,7 +156,7 @@ function tower(r: number, h: number, roofH = r * 1.9 + 0.6): THREE.Group {
 }
 
 /** A square keep with windows on every face and a pyramid roof. */
-function keep(w: number, h: number): THREE.Group {
+export function keep(w: number, h: number): THREE.Group {
   const g = new THREE.Group();
   const core = new THREE.Mesh(new THREE.BoxGeometry(w, h, w).translate(0, h / 2, 0), toon('#ffffff', { map: windowed() }));
   g.add(core);

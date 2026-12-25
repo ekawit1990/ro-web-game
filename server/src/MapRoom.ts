@@ -6,7 +6,7 @@ import {
   skillHeal, skillPower, skillSp, skillStatMult, targetsGround, targetsMonster, castTime, skillCooldown, WAVE_FALL_MS, skillWaves, MONSTER_DAMAGE, RANGED_REACH, targetsPlayer, totalStats, outfitOf, MONSTER_SKILLS,
   VEND_SKILL, VEND_MAX_PRICE, VEND_MAX_TOTAL, vendSlots, mountOf,
 } from '../../src/data/index.ts';
-import { ARENA_SPAWNS, CASTLE_CRYSTAL, CASTLE_INNER, GameMap, WARP_TOWNS, getMap, walkable } from '../../src/game/maps.ts';
+import { ARENA_SPAWNS, CASTLE_CRYSTAL, CASTLE_INNER, GameMap, WARP_TOWNS, getMap, standAt, walkable } from '../../src/game/maps.ts';
 import { ARENA_MAP, CASTLE_MAP, EMPERIUM, PVP_DAMAGE, pvpOn, warNow, type PvpInfo, type PvpScore } from '../../src/game/pvp.ts';
 import type { RewardShare, TradeOffer } from '../../src/services/store.ts';
 import type { JoinOptions, Loaded, RankRow, ServerDb } from './db.ts';
@@ -414,13 +414,10 @@ export class MapRoom extends Room<{ state: MapState }> {
     let carry: { hp?: number; sp?: number; endow?: { item: string; until: number }; ride?: boolean } = {};
     const arrival = arrivals.get(c.id);
     if (arrival && arrival.map === this.map.id && Date.now() - arrival.at < 60000) {
-      ({ x, y } = arrival);
+      ({ x, y } = standAt(this.map, arrival.x, arrival.y));
       carry = arrival;
       arrivals.delete(c.id);
-    } else if (c.map === this.map.id && walkable(this.map, c.pos_x, c.pos_y)) {
-      x = c.pos_x;
-      y = c.pos_y;
-    }
+    } else if (c.map === this.map.id) ({ x, y } = standAt(this.map, c.pos_x, c.pos_y));
     const p = new PlayerState();
     Object.assign(p, {
       name: c.name, cls: c.cls, level: c.level, gender: c.gender, hair: c.hair, hairColor: c.hair_color, face: c.face,
@@ -728,7 +725,7 @@ export class MapRoom extends Room<{ state: MapState }> {
       const half = { hp: Math.ceil(p.maxHp / 2), sp: Math.ceil(p.maxSp / 2) };
       await this.resync(seat);
       if (this.map.id === seat.char.map) {
-        Object.assign(p, { dead: false, x: seat.char.pos_x, y: seat.char.pos_y, ...half });
+        Object.assign(p, { dead: false, ...standAt(this.map, seat.char.pos_x, seat.char.pos_y), ...half });
         c.send('correct', { x: p.x, y: p.y });
       } else {
         // revive in town: send the player there

@@ -23,7 +23,7 @@ const lathe = (pts: [number, number][], seg = 40) => new THREE.LatheGeometry(pts
 
 const time = { value: 0 };
 
-function poolMaterial() {
+export function poolMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,

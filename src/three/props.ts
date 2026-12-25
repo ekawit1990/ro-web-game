@@ -11,7 +11,10 @@ import { buildCart, buildFountain, buildGoods, buildHedge, buildPlanter, buildSi
 import { buildPonds, hasPonds, pondField } from './pond';
 import { canvasTexture, mesh, outline, shade, shadows, toon } from './toon';
 import { PHONE } from './device';
+import { buildGrandTown, buildMonument } from './grandTown';
 import { fadeable } from './houseFade';
+import { compact, instanceProps } from './batch';
+import { buildLandmark } from './landmarks';
 
 /** The static world: ground, buildings, market stalls, trees, lamps, fountain, portals. 1 unit = 1 tile. */
 
@@ -115,7 +118,8 @@ export function buildGround(m: GameMap): THREE.Group {
   outside.rotation.x = -Math.PI / 2;
   outside.receiveShadow = true;
   // drawn first and without depth, so the sunken pond basins show through the holes in the ground
-  outside.renderOrder = -1;
+  // (after the backdrop ring, before the giants outside the map: see landmarks.ts)
+  outside.renderOrder = -45;
   (outside.material as THREE.Material).depthWrite = false;
   g.add(outside);
   return g;
@@ -417,6 +421,8 @@ export function buildProps(map: GameMap): THREE.Group {
   const g = new THREE.Group();
   const trees: { x: number; z: number; s: number }[] = [];
   const rocks: { x: number; z: number; s: number }[] = [];
+  let planter0: THREE.Group | undefined, lamp0: THREE.Group | undefined; // built once, the rest are clones
+  const alike: THREE.Object3D[] = [];
   for (const o of map.objects) {
     let obj: THREE.Object3D | null = null;
     switch (o.kind) {
@@ -425,22 +431,28 @@ export function buildProps(map: GameMap): THREE.Group {
       case 'stall': obj = stall(o); break;
       case 'tree': trees.push({ x: o.x + 0.5, z: o.y + 0.5, s: o.big ? 1.3 : 0.95 }); break;
       case 'rock': rocks.push({ x: o.x + 0.5, z: o.y + 0.5, s: 0.9 }); break;
+      case 'monument': obj = buildMonument(o); break;
+      case 'landmark': obj = buildLandmark(o); break;
       case 'fountain': obj = buildFountain(); obj.position.set(Math.floor(o.x) + 2, 0, Math.floor(o.y) + 2); break;
       case 'goods': obj = buildGoods(o.x, o.y); break;
       case 'cart': obj = buildCart(o.x, o.y); break;
       case 'hedge': obj = buildHedge(o.x, o.y, o.w, o.h); break;
-      case 'planter': obj = buildPlanter(); break;
+      case 'planter': obj = (planter0 ??= compact(buildPlanter())).clone(); break;
       case 'sign': obj = buildSign(); break;
-      case 'lamp': obj = lamp(); break;
+      case 'lamp': obj = (lamp0 ??= compact(lamp())).clone(); break;
       case 'bench': obj = bench(); break;
       case 'crate': obj = crate(); break;
       case 'banner': obj = banner(o.color); break;
     }
     if (!obj) continue;
-    if (o.kind !== 'building' && o.kind !== 'stall' && o.kind !== 'fountain' && o.kind !== 'palace') obj.position.set(o.x + 0.5, 0, o.y + 0.5);
+    if (o.kind !== 'building' && o.kind !== 'stall' && o.kind !== 'fountain' && o.kind !== 'monument' && o.kind !== 'landmark' && o.kind !== 'palace') obj.position.set(o.x + 0.5, 0, o.y + 0.5);
     obj.userData.obj = o; // lets village.ts swap in the modelled version
     g.add(obj);
+    if (o.kind === 'planter' || o.kind === 'lamp') alike.push(obj);
+    else if (o.kind === 'hedge') instanceProps(obj, [...obj.children]);
+    else if (o.kind === 'goods') compact(obj);
   }
+  instanceProps(g, alike);
   if (trees.length) {
     const t = instanced(treeGeometry(), trees);
     t.name = 'trees';
@@ -465,6 +477,8 @@ export function buildProps(map: GameMap): THREE.Group {
   if (ruins) g.add(ruins);
   const magic = buildMagicProps(map);
   if (magic) g.add(magic);
+  const grand = buildGrandTown(map);
+  if (grand) g.add(grand);
   return g;
 }
 

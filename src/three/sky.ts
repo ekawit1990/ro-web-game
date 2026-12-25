@@ -35,6 +35,9 @@ export function daylight(p: number) {
   return 0;
 }
 
+/** How dark it is right now on this map: 0 in full day, 1 at night (always 0 under a fixed sky). Lights read it. */
+export const nightLevel = { value: 0 };
+
 /** Maps with their own sky: no day and night there. */
 const FIXED: Partial<Record<Theme, true>> = { cave: true, abyss: true, inferno: true };
 /**
@@ -507,11 +510,14 @@ export class Atmosphere {
   private dome: THREE.Mesh;
   private skyU: Record<string, THREE.IUniform>;
   private backdrop = new THREE.Group();
-  private haze = { value: new THREE.Color() };
+  /** The horizon colour right now; the giants outside the map fade into it too. */
+  readonly haze = { value: new THREE.Color() };
   private hazeK = { value: 0.3 };
   private rain?: THREE.Points;
   private always?: THREE.Points;
   private lampGlow?: THREE.Points;
+  /** The horizon is on screen (the camera isn't looking down at the ground). */
+  skyInView = false;
   private look: SkyLook;
   private dayHor: THREE.Color;
   private t = 0;
@@ -622,6 +628,7 @@ export class Atmosphere {
     camera.getWorldDirection(this.dir);
     const topDeg = THREE.MathUtils.radToDeg(Math.asin(this.dir.y)) + (cam.fov ?? 40) / 2;
     const sky = topDeg > -3;
+    this.skyInView = sky;
     this.dome.visible = sky;
     this.backdrop.visible = sky;
     this.dome.position.copy(camera.position);
@@ -641,6 +648,7 @@ export class Atmosphere {
     const U = this.skyU;
     const fog = this.scene.fog as THREE.Fog | null;
     if (this.fixed) {
+      nightLevel.value = 0;
       this.haze.value.copy(this.dayHor);
       fog?.color.copy(this.dayHor);
       this.bgCol.copy(this.dayHor);
@@ -649,6 +657,7 @@ export class Atmosphere {
     }
     const p = this.phaseOverride ?? dayPhase(now);
     const day = daylight(p);
+    nightLevel.value = 1 - day;
     const dusk = 1 - Math.abs(2 * day - 1);
     const rain = this.rainOverride ?? rainNow(this.map.theme, now);
     const L = this.look;
