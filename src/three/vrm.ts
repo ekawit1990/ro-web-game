@@ -1242,9 +1242,14 @@ export interface AnimState {
   ready?: boolean;
   /** On a mount (2026-11-18): where the seat, grips and floorboard are, in the character root's frame. */
   ride?: RideSeat;
+  /** 1 -> 0 just after being hit: a flinch layered over whatever else is playing. */
+  hurt?: number;
 }
 
 const DRAW_TIME = 0.22; // seconds to swing the instrument from the back into the hands
+/** Stride phase per tile walked: one full stride (both feet) every ~1.6 tiles, 10.5 rad/s at the slowest walk. */
+const STRIDE_RATE = (2 * Math.PI) / 1.6;
+const DEATH_TIME = 0.9; // seconds from the blow to lying still
 
 const ARM_BONES: VRMHumanBoneName[] = ['leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm'];
 
@@ -1298,7 +1303,29 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
   };
   const riding = !!s.ride && !s.dead && !s.sitting;
   const free = !s.sitting && !s.dead && !riding;
+  // how fast the character really goes (tiles a second, smoothed): the stride follows the ground it covers so the
+  // feet don't slide, and a faster walk turns into a run
+  const pos = rig.root.position;
+  const moved = ud.lastX === undefined ? 0 : Math.hypot(pos.x - ud.lastX, pos.z - ud.lastZ);
+  ud.lastX = pos.x;
+  ud.lastZ = pos.z;
+  const speed0 = dt > 0 ? Math.min(8, moved / dt) : 0;
+  ud.speed = (ud.speed ?? 0) + (speed0 - (ud.speed ?? 0)) * Math.min(1, dt * 8);
   const W = fade('walkW', s.moving && free ? 1 : 0, 6);
+  const run = THREE.MathUtils.smoothstep(ud.speed as number, 2.9, 3.9) * W;
+  if (W > 0) ud.stride = ((ud.stride as number | undefined) ?? 0) + THREE.MathUtils.clamp(moved * STRIDE_RATE, dt * 7, dt * 16);
+  // turning: the root snaps to the new heading, the body follows it round in a moment
+  const yaw = rig.root.rotation.y;
+  if (ud.lastYaw !== undefined) {
+    const d = Math.atan2(Math.sin(yaw - ud.lastYaw), Math.cos(yaw - ud.lastYaw));
+    ud.turnLag = THREE.MathUtils.clamp(((ud.turnLag as number | undefined) ?? 0) - d, -1.2, 1.2);
+  }
+  ud.lastYaw = yaw;
+  ud.turnLag = ((ud.turnLag as number | undefined) ?? 0) * Math.exp(-dt * 13);
+  // momentum: leaning into the walk, then a small rock back over the feet on stopping (a damped spring)
+  const leanWant = s.moving && free ? 0.05 + 0.1 * run : 0;
+  ud.leanV = ((ud.leanV as number | undefined) ?? 0) + ((leanWant - ((ud.lean as number | undefined) ?? 0)) * 90 - (ud.leanV ?? 0) * 11) * dt;
+  ud.lean = ((ud.lean as number | undefined) ?? 0) + (ud.leanV as number) * dt;
   const R = fade('readyW', s.ready && !s.moving && free ? 1 : 0, 3.5) * (1 - g);
   const I = (1 - W) * (1 - R);
   const seed = (rig.root.id % 97) * 1.37;
@@ -1317,10 +1344,10 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
   };
 
   // arms: the class pose (instrument or dagger in hand) or hanging loose, swinging against the legs when walking
-  const ph = t * 10.5;
+  const ph = (ud.stride as number | undefined) ?? t * 10.5;
   const sw = Math.sin(ph), cw = Math.cos(ph);
   const loose = cls.locked ? 1 - k : 1;
-  const armSwing = sw * (cls.locked ? mix(0.5, 0.1) : 0.5) * W;
+  const armSwing = sw * (cls.locked ? mix(0.5, 0.1) : 0.5 + 0.25 * run) * W;
   set('rightUpperArm', pose.rU[0] + armSwing, 0, pose.rU[1]);
   set('leftUpperArm', pose.lU[0] - armSwing, 0, pose.lU[1]);
   set('rightLowerArm', 0, pose.rL + 0.3 * Math.max(0, -sw) * W * loose, 0);
@@ -1333,18 +1360,27 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
     // standing leg and leans a little over it
     // knee: folds most just after the toe leaves the ground, nearly straight again as the heel comes down
     const knee = (p: number) => 0.1 + 0.7 * Math.max(0, Math.cos(p - 0.85 * Math.PI)) ** 2;
-    nudge('leftUpperLeg', sw * 0.48, 0, 0, W);
-    nudge('rightUpperLeg', -sw * 0.48, 0, 0, W);
-    nudge('leftLowerLeg', knee(ph), 0, 0, W);
-    nudge('rightLowerLeg', knee(ph + Math.PI), 0, 0, W);
+    const reachL = 0.48 + 0.14 * run;
+    nudge('leftUpperLeg', sw * reachL, 0, 0, W);
+    nudge('rightUpperLeg', -sw * reachL, 0, 0, W);
+    nudge('leftLowerLeg', knee(ph) * (1 + 0.45 * run), 0, 0, W);
+    nudge('rightLowerLeg', knee(ph + Math.PI) * (1 + 0.45 * run), 0, 0, W);
+    // running: elbows bent more, the arms pumping
+    nudge('rightLowerArm', 0, 0.5 * run * loose, 0, W);
+    nudge('leftLowerArm', 0, -0.5 * run * loose, 0, W);
     nudge('leftFoot', 0.22 * sw, 0, 0, W);
     nudge('rightFoot', -0.22 * sw, 0, 0, W);
     nudge('hips', 0, 0.08 * sw, 0.025 * cw, W);
     nudge('spine', 0.06, -0.05 * sw, -0.02 * cw, W);
     nudge('chest', 0, -0.06 * sw, 0, W);
     nudge('head', -0.03, 0.03 * sw, 0, W);
-    rig.body.position.y += (Math.abs(cw) - 0.65) * 0.045 * W;
+    rig.body.position.y += (Math.abs(cw) - 0.65) * (0.045 + 0.03 * run) * W;
     shiftBody(0.012 * cw * W);
+  }
+  // the lean of the walk (and the rock back after stopping), and the turn the body is still making
+  if (free) {
+    nudge('spine', ud.lean as number, 0, 0, 1);
+    nudge('head', -(ud.lean as number) * 0.5, 0, 0, 1);
   }
   if (I > 0) {
     // standing about: breathing, the weight drifting from one leg to the other (the free knee eases), a slow look
@@ -1453,7 +1489,9 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
     const hi = move.find((key) => key.at > p);
     const f0 = lo?.at ?? 0;
     const f1 = hi?.at ?? 1;
-    const w = THREE.MathUtils.smoothstep(p, f0, f1);
+    // a blow speeds up into the hit and slows down after it, so it lands with weight; other keys ease both ways
+    const x = THREE.MathUtils.clamp((p - f0) / Math.max(1e-4, f1 - f0), 0, 1);
+    const w = hi?.hit ? x * x * (2 - x) : lo?.hit ? 1 - (1 - x) ** 3 : x * x * (3 - 2 * x);
     for (const n of MOVE_BONES) {
       const r = b(n)?.rotation;
       if (!r) continue;
@@ -1485,10 +1523,46 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
     set('rightFoot', f ? 0.4 : 0.2, 0, 0);
     rig.body.position.y = f ? -0.62 : -0.55;
   }
+  // dying: the knees give way, then the body tips over backwards and bounces once on the ground (a character that is
+  // already dead when it comes into view just lies there)
   if (s.dead) {
-    rig.body.rotation.x = -Math.PI / 2;
-    rig.body.position.y = 0.12;
+    const u = (ud.deadT = ud.deadT === undefined ? (ud.seenAlive ? 0 : 1) : Math.min(1, (ud.deadT as number) + dt / DEATH_TIME)) as number;
+    const buckle = THREE.MathUtils.smoothstep(u, 0, 0.3);
+    const fall = THREE.MathUtils.clamp((u - 0.25) / 0.6, 0, 1) ** 2;
+    const bounce = u > 0.85 ? Math.sin(((u - 0.85) / 0.15) * Math.PI) * 0.07 : 0;
+    const kneel = buckle * (1 - fall);
+    nudge('leftUpperLeg', -0.6, 0, 0, kneel);
+    nudge('rightUpperLeg', -0.45, 0, 0, kneel);
+    nudge('leftLowerLeg', 1.1, 0, 0, kneel);
+    nudge('rightLowerLeg', 0.9, 0, 0, kneel);
+    nudge('spine', 0.35, 0, 0, kneel);
+    nudge('head', 0.4, 0, 0.15, kneel);
+    nudge('leftUpperArm', 0, 0, -0.5, fall);
+    nudge('rightUpperArm', 0, 0, 0.5, fall);
+    nudge('head', -0.25, 0.4, 0, fall);
+    rig.body.rotation.x = -Math.PI / 2 * fall + bounce;
+    rig.body.position.y = -0.28 * kneel + 0.12 * fall;
+  } else {
+    ud.deadT = undefined;
+    ud.seenAlive = true;
   }
+  // hit: a sharp flinch back from the blow, then easing out of it
+  const hurt = !s.dead && s.hurt ? s.hurt : 0;
+  if (hurt > 0) {
+    const e = 1 - hurt;
+    const j = e < 0.18 ? e / 0.18 : (1 - e) / 0.82;
+    const h = j * j * (3 - 2 * j);
+    nudge('spine', -0.3, 0.14, 0, h);
+    nudge('chest', -0.12, 0, 0, h);
+    nudge('head', -0.36, -0.18, 0.1, h);
+    nudge('leftUpperArm', 0, 0, -0.25 * loose, h);
+    nudge('rightUpperArm', 0, 0, 0.25 * loose, h);
+    nudge('leftUpperLeg', -0.12, 0, 0, h);
+    nudge('leftLowerLeg', 0.2, 0, 0, h);
+    rig.body.position.z -= 0.1 * h;
+    rig.body.position.y -= 0.03 * h;
+  }
+  if (!s.dead) rig.body.rotation.y = (ud.turnLag as number | undefined) ?? 0;
 
   // VRM 0.x normalized bones face -Z: the same pose there is mirrored in x and z
   const v0 = vrm.meta?.metaVersion === '0';
@@ -1607,7 +1681,7 @@ export function animateVrm(rig: CharRig & { vrm?: VRM }, t: number, s: AnimState
     for (const e of EXPRESSIONS.slice(1)) em.setValue(e, e === face ? 0.7 : 0);
     if (s.dead) em.setValue('sad', 1);
     const blink = (t + rig.root.id) % 4 < 0.12 ? 1 : 0;
-    em.setValue('blink', face === 'happy' ? 0 : blink);
+    em.setValue('blink', hurt > 0.5 ? 1 : face === 'happy' ? 0 : blink);
   }
   vrm.update(dt);
 }
