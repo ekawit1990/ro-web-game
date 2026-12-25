@@ -231,8 +231,8 @@ async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 const HEIGHT = 1.55; // world units (tiles) for a VRM character
-/** Semi-chibi / SD proportions (approved 2026-11-07): not the full chibi, just a slightly big head and eyes. */
-const CHIBI = { head: 1.38, eye: 1.25, leg: 0.86, arm: 0.92, spine: 0.92 };
+/** Body proportions. The head was 1.38 (semi-chibi, 2026-11-07) until the user asked for normal heads (2026-12-22). */
+const CHIBI = { head: 1, eye: 1.25, leg: 0.86, arm: 0.92, spine: 0.92 };
 
 const EXPRESSIONS = ['neutral', 'happy', 'angry', 'relaxed'];
 
@@ -489,7 +489,7 @@ export async function buildVrmCharacter(look: Look, hat = ''): Promise<CharRig |
       m.frustumCulled = false;
     }
   });
-  // semi-chibi proportions: head and eyes a bit bigger, legs a touch shorter (the overall height stays the same)
+  // game proportions (CHIBI): eyes a bit bigger, legs a touch shorter (the overall height stays the same)
   applySemiChibi(vrm);
   // scale to game size
   vrm.update(0);
@@ -514,7 +514,7 @@ export async function buildVrmCharacter(look: Look, hat = ''): Promise<CharRig |
   const v0 = vrm.meta?.metaVersion === '0';
   const hatSlot = new THREE.Group();
   if (v0) hatSlot.rotation.y = Math.PI;
-  // our hats fit a 0.33 head; a VRoid head is ~0.12 m (grown, semi-chibi). Heads differ between models, so the
+  // our hats fit a 0.33 head; a VRoid head is ~0.12 m. Heads differ between models, so the
   // slot follows this model's own skull (width and crown height) measured against the model the size was set on.
   const fit = measureHead(vrm, head);
   // puffy hair widens it a little (capped: twin tails and ribbons also count as hair at crown height)
@@ -1624,8 +1624,10 @@ export function animateRig(rig: CharRig, t: number, s: AnimState) {
 
 
 /** Semi-chibi / SD look made at load time on the raw bones, the .vrm files stay as they are. */
+/** The hats, glasses and headphones were fitted on 1.38 heads: everything measured on a head scales by this. */
+const HEAD_K = CHIBI.head / 1.38;
 /** Skull of the model the hat size was approved on (male hair 1), in head-bone space: width, crown height, hair width. */
-const HEAD_REF = { w: 0.2335, top: 0.2142, hw: 0.2313 };
+const HEAD_REF = { w: 0.2335 * HEAD_K, top: 0.2142 * HEAD_K, hw: 0.2313 * HEAD_K };
 /** How much of the hair's thickness is left under a hat (the rest is pressed flat). */
 const HAIR_SQUASH = 0.2;
 /** Where a hat's band may come down to over the head, and a brim in front of the face: shares of the way from
@@ -1679,14 +1681,16 @@ function measureHead(vrm: VRM, head: THREE.Object3D): { w: number; top: number; 
       sm.getVertexPosition(i, v);
       v.applyMatrix4(sm.matrixWorld).applyMatrix4(inv);
       hair.push(v.clone());
-      if (v.y < maxY - 0.06 || v.y > maxY + 0.08) continue;
+      if (v.y < maxY - 0.06 * HEAD_K || v.y > maxY + 0.08 * HEAD_K) continue;
       if (v.x < hMin) hMin = v.x;
       if (v.x > hMax) hMax = v.x;
     }
   });
   // eye level: a hat only rests on what is above it (a hood or a visor hangs in front of the face)
   const eye = vrm.humanoid.getNormalizedBoneNode('leftEye')?.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).y;
-  const eyeY = eye !== undefined && eye < maxY - 0.03 ? eye : maxY - 0.1;
+  // (the normalized eye bone keeps the unscaled head's height; the hats were set with it on a 1.38 head)
+  const eyeH = eye !== undefined ? eye * HEAD_K : undefined;
+  const eyeY = eyeH !== undefined && eyeH < maxY - 0.03 * HEAD_K ? eyeH : maxY - 0.1 * HEAD_K;
   // hair under a hat is pressed flat: pull it most of the way in towards an ellipsoid round the skull
   const c = new THREE.Vector3((minX + maxX) / 2, eyeY, (minZ + maxZ) / 2);
   const ax = new THREE.Vector3((maxX - minX) / 2, maxY - eyeY, (maxZ - minZ) / 2);

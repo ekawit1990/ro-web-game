@@ -6,11 +6,11 @@ const q = new URLSearchParams(location.search);
 const ids = (q.get('ids') ?? '').split(',').filter(Boolean);
 const gender = (q.get('g') ?? 'm') as 'm' | 'f';
 const hair = +(q.get('hair') ?? 0);
-const W = 240, H = 260;
+const W = +(q.get('w') ?? 240), H = Math.round(W * 13 / 12);
 const views = (q.get('v') ?? 'f,s').split(',');
-const cols = ids.length;
+const n = ids.length, cols = Math.min(n, +(q.get('wrap') ?? n)), rows = Math.ceil(n / cols) * views.length;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(W * cols, H * views.length);
+renderer.setSize(W * cols, H * rows);
 renderer.setScissorTest(true);
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -24,8 +24,9 @@ const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(2, 4, 3); sc
   for (let i = 0; i < 5; i++) animateRig(rig, i * 0.016, { moving: false, sitting: false, dead: false, attack: 0, armed: false });
   rig.root.updateMatrixWorld(true);
   const headPos = rig.head.getWorldPosition(new THREE.Vector3());
-  for (let c = 0; c < cols; c++) {
-    setHat(rig, ids[c]);
+  for (let i = 0; i < n; i++) {
+    const c = i % cols, row0 = Math.floor(i / cols) * views.length;
+    setHat(rig, ids[i]);
     // wait for the model
     for (let k = 0; k < 200; k++) { if (rig.hatSlot.children[0]?.children.length) break; await new Promise((r) => setTimeout(r, 50)); }
     animateRig(rig, 0.1, { moving: false, sitting: false, dead: false, attack: 0, armed: false });
@@ -37,8 +38,9 @@ const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(2, 4, 3); sc
       const up = v === 't' ? 0.9 : 0.25;
       cam.position.set(Math.sin(ang) * d, y + up, Math.cos(ang) * d);
       cam.lookAt(0, y, 0);
-      renderer.setViewport(c * W, (views.length - 1 - r) * H, W, H);
-      renderer.setScissor(c * W, (views.length - 1 - r) * H, W, H);
+      const y0 = (rows - 1 - row0 - r) * H;
+      renderer.setViewport(c * W, y0, W, H);
+      renderer.setScissor(c * W, y0, W, H);
       renderer.render(scene, cam);
     });
   }
@@ -62,4 +64,19 @@ const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(2, 4, 3); sc
   const b = new THREE.Box3().setFromObject(rig!.hatSlot); const hp = rig!.head.getWorldPosition(new THREE.Vector3());
   const g = rig!.hatSlot.children[0]?.children[0] as any;
   return JSON.stringify({ min: b.min.y - hp.y, max: b.max.y - hp.y, w: b.max.x - b.min.x, gy: g?.position.y, gz: g?.position.z, ms: g?.children[0]?.children[0]?.scale.x });
+};
+
+(window as any).fits = async () => {
+  const rig = await buildVrmCharacter({ gender, hair, hair_color: 0, face: 0, cls: q.get('cls') ?? 'teen' } as any, '');
+  scene.add(rig!.root);
+  for (let i = 0; i < 5; i++) animateRig(rig!, i * 0.016, { moving: false, sitting: false, dead: false, attack: 0, armed: false });
+  const out: Record<string, number> = {};
+  let hw = 0;
+  for (const id of ids) {
+    setHat(rig!, id);
+    let g: any;
+    for (let k = 0; k < 200; k++) { g = rig!.hatSlot.children[0]?.children[0]; if (g?.userData?.fit) break; await new Promise((r) => setTimeout(r, 30)); }
+    out[id] = +(g?.userData?.fit?.f ?? -1).toFixed(3); hw = g?.userData?.fit?.headW ?? hw;
+  }
+  return { hw, sc: rig!.hatSlot.scale.x, out };
 };
